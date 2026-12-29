@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111d20">
+<title>The Lantern Wilds</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="game" aria-label="The Lantern Wilds exploration game">
+  <canvas id="world" aria-label="Island exploration game"></canvas>
+  <div class="vignette"></div>
+  <section id="hud" hidden>
+    <div class="brand"><div class="sigil">✦</div><div><h1>THE LANTERN WILDS</h1><p id="region">Hearthwood</p></div></div>
+    <div class="objective"><div class="eyebrow">YOUR JOURNEY</div><p id="objective">Find the six lost lanterns.</p><div id="lanterns" aria-label="Lanterns recovered"></div><div class="progress-label"><span id="counter">0 / 6 lanterns</span><span id="explored">0% explored</span></div><div class="progress-track"><div id="progress"></div></div></div>
+    <div class="mapbox"><canvas id="minimap" width="176" height="132" aria-label="Minimap"></canvas><div class="mapcaption"><span>ISLE OF VEIL</span><span>N ↑</span></div></div>
+    <div class="toolbar"><button id="mapButton" aria-label="Open map"><kbd>M</kbd><span>Map</span></button><button id="journalButton" aria-label="Open journal"><kbd>J</kbd><span>Journal</span></button><button id="pauseButton" aria-label="Pause game"><span>Ⅱ</span><span>Pause</span></button></div>
+    <div id="toast" role="status"></div>
+    <div id="near" hidden><span class="key">E</span><span id="nearText"></span></div>
+    <div id="hint">WASD / ARROWS <span>Move</span> · E <span>Interact</span> · M <span>Map</span></div>
+    <div id="touch"><div id="joystick" aria-label="Movement joystick"><div id="stick"></div></div><button id="interact" aria-label="Interact"><span>✦</span>Interact</button></div>
+  </section>
+  <div id="overlay" class="overlay">
+    <article id="titlePanel" class="title-panel">
+      <div class="title-ornament">✧　✦　✧</div>
+      <p class="eyebrow">AN ISLAND ADVENTURE</p>
+      <h2>The Lantern<br><em>Wilds</em></h2>
+      <p class="intro">The lights of Veil have fallen silent. Follow the old roads, wake the forgotten lanterns, and discover what the island has been keeping.</p>
+      <button class="primary" id="start">Begin journey <span>→</span></button>
+      <button class="secondary" id="continue" hidden>Continue journey <span>→</span></button>
+      <div class="controls-note">A quiet adventure of discovery · Keyboard &amp; touch</div>
+    </article>
+    <article id="panel" class="panel" hidden>
+      <div class="panel-head"><div><p id="panelEyebrow" class="eyebrow">THE LANTERN WILDS</p><h2 id="panelTitle"></h2></div><button id="close" class="close" aria-label="Close dialog">×</button></div>
+      <div id="panelContent"></div>
+    </article>
+  </div>
+</main>
+<script src="game.js"></script>
+</body>
+</html>
