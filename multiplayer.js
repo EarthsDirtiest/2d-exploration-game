@@ -37,7 +37,7 @@
       if(closed)return;
       if(!window.RTCPeerConnection){failure('This browser does not support peer-to-peer multiplayer.');return}
       peer=host?new Peer(PREFIX+room,{debug:0}):new Peer({debug:0});
-      peer.on('open',()=>{if(closed)return;if(host){ready=true;clearTimeout(timeout);hooks.ready()}else{link=peer.connect(PREFIX+room,{reliable:true,serialization:'none',metadata:{version:VERSION}});wire(link)}});
+      peer.on('open',()=>{if(closed)return;if(host){ready=true;clearTimeout(timeout);hooks.ready()}else{try{link=peer.connect(PREFIX+room,{reliable:true,metadata:{version:VERSION}});wire(link)}catch{failure('Could not establish a peer connection. Try again.')}}});
       peer.on('connection',conn=>{if(!host||closed||conn.metadata?.version!==VERSION||peers.size>=6){conn.close();return}wire(conn)});
       peer.on('error',e=>{if(closed)return;if(host&&ready&&e.type!=='unavailable-id'){hooks.warning?.('Signaling problem. Existing connections may still work.');return}failure(e.type==='peer-unavailable'?'Lobby not found. Check the code and make sure the host is online.':e.type==='unavailable-id'?'Lobby code is already in use. Create a new lobby.':'Multiplayer connection failed. Try another network or try again.')});
       peer.on('disconnected',()=>{if(!closed&&peer&&!peer.destroyed){try{peer.reconnect()}catch{}hooks.warning?.('Signaling connection interrupted.')}});
