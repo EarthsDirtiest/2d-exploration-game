@@ -13,8 +13,8 @@ An original single-player, top-down 2D exploration action RPG. Explore one conne
 | Interact | E | Interact | A | Cross |
 | Dodge | Shift | Dash | B | Circle |
 | Drink potion | Q | Heal | Y | Triangle |
-| Inventory | I | Inventory button | RB | R1 |
-| Skill tree and runes | K | Progress | RT | R2 |
+| Inventory | I | Gear button | RB | R1 |
+| Skill tree and runes | K | Skills | RT | R2 |
 | Map | M | Map | LB / View | L1 / Create |
 | Journal / keeper arts | J | Journal | LT | L2 |
 | Pause / close panel | Esc | Pause / close | Menu / B | Options / Circle |
@@ -23,6 +23,15 @@ An original single-player, top-down 2D exploration action RPG. Explore one conne
 
 Controller support uses the browser's standard Gamepad API. Connect a compatible controller by USB or Bluetooth, open the game in a focused browser tab, then press and release a controller button. The first press may only expose the device to the browser. Controls and interaction prompts switch automatically with the active input. In the character editor, left/right changes a focused appearance selector; select the name field to open a controller-operated keyboard. Disconnecting an active controller pauses the game. A controller needs to be exposed by the browser with the standard mapping; uncommon non-standard devices may need an OS or Steam Input mapping. No multiplayer services are used.
 
+## Display and sound
+
+- The game fills the available viewport, with essential menus and a small minimap at the top and health at bottom center. The Journal contains the current objective; the Field Guide lists controls.
+- Fullscreen is available in the title menu and Pause. On iOS, use Safari's Add to Home Screen if the Fullscreen API is unavailable; the installed web app can run without the normal browser toolbar.
+- Touch controls can be resized, moved and faded independently using Touch controls in the title or pause menu. Portrait and landscape layouts are saved separately. The touch layer is hidden whenever the browser exposes a compatible connected controller.
+- Original regional music, dungeon and guardian scores, restoration and victory cues, environmental ambience, and six effects are served from `audio/`. Audio starts after a browser-approved input; the Audio menu lets you enable it and set independent volume levels. Browser policies may require an initial tap or key press, even for controller players.
+- The opening and each restored lantern have skippable animated panels, respecting reduced-motion preferences.
+- Puzzle revision 2 preserves all previously solved puzzles, rewards, lanterns and achievements. An unfinished puzzle whose rules changed restarts from its new initial state.
+
 ## The campaign
 
 The overworld is a persistent connected map with three distinct lantern regions and a final region. Instead of collecting scattered outdoor lights, find the keeper, learn an art, solve the entrance's environmental puzzle, enter the dungeon, solve its chamber puzzle, defeat its guardian, and **manually light its lantern**. Each guardian awards a new permanent keeper art used to open the next region. The final spire is sealed until all three regional lanterns have been lit. Its guardian ends the campaign and displays a victory screen with the active play time and discoveries.
@@ -30,9 +39,9 @@ The overworld is a persistent connected map with three distinct lantern regions 
 | Region | Dungeon | Entrance puzzle | Dungeon puzzle | Guardian | Art earned |
 | --- | --- | --- | --- | --- | --- |
 | Hearthwood | Rootbound Sanctum | Ring the two forest songstones using Resonance, taught by Keeper Sable | Three-tone melody | Hollow Warden | Stonecall |
-| Drowned Vale | Sunken Archive | Raise both buried counterweights | Linked pressure stones (three coupled lamps) | Tidebound Oracle | Tideweave |
+| Drowned Vale | Sunken Archive | Raise both buried counterweights | Linked pressure stones (four coupled lamps) | Tidebound Oracle | Tideweave |
 | Crown of Ash | Glassfire Citadel | Open the cooling sluices in order | Route the light beam through three rotating water mirrors | Ashen King | Flameward |
-| Eclipse Heights | Eclipse Spire | Restore all three lanterns and open the cursed gate | Kindle the three keeper braziers | Eclipse Harbinger | Victory |
+| Eclipse Heights | Eclipse Spire | Restore all three lanterns and open the cursed gate | Five-step keeper brazier sequence | Eclipse Harbinger | Victory |
 
 The main road network and dungeon room geometry are authored to ensure puzzles are consistent and solvable. Seeds vary terrain decoration, loot positions, enemy positions and some encounters. The journal tracks arts and campaign objectives. Three optional keepsake quests, hidden ability-locked caches and discovered-camp fast travel encourage returning to older regions. Quest, cache and puzzle rewards are granted only once.
 
@@ -42,10 +51,10 @@ The intended campaign is a compact adventure under two hours, with no mandatory 
 
 | Guardian | Solo health | Mechanics |
 | --- | ---: | --- |
-| Hollow Warden | 3 × 480 (1,440 total) | Each of the first two depleted bars raises an invincible barrier. Defeat two, then three Oathguards. |
-| Tidebound Oracle | 2 × 1,150 (2,300 total) | Ranged fan volleys, radial rings and close-range undertow pulses. Cleanse three tidal seals between lives. |
-| Ashen King | 3,900 | Two invulnerable 12- and 16-second firestorms at health thresholds. Dodge telegraphed meteor circles while remaining inside the arena. |
-| Eclipse Harbinger | 4,800 | Shields itself in an eclipse. Kindle a glowing Flameward brazier to expose it for 14 seconds; evade alternating beam attacks and radial volleys. Repeat when the shield returns. |
+| Hollow Warden | 3 × 700 (2,100 total) | Each of the first two depleted bars raises an invincible barrier. Defeat two, then three Oathguards. |
+| Tidebound Oracle | 2 × 1,550 (3,100 total) | Ranged fan volleys, radial rings and close-range undertow pulses. Cleanse three tidal seals between lives. |
+| Ashen King | 5,200 | Two invulnerable 12- and 16-second firestorms at health thresholds. Dodge telegraphed meteor circles while remaining inside the arena. |
+| Eclipse Harbinger | 6,300 | Shields itself in an eclipse. Kindle a glowing Flameward brazier to expose it for 14 seconds; evade alternating beam attacks and radial volleys, with crossing beams below half health. Repeat when the shield returns. |
 
 Each boss can be defeated only once. Retreating, dying or reloading resets an unfinished encounter, not solved puzzles or completed victories. Summoned Oathguards and shield phases never award repeatable XP or coins.
 

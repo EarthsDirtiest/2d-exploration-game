@@ -22,3 +22,11 @@
 ### Remaining verification
 
 Automated rendering tests exercise the real game JavaScript using simulated DOM events and, optionally, a native Canvas renderer. They are not a complete human playthrough in every browser or controller configuration. Before a full release, play each boss from the regular game UI on desktop and mobile, including shield phases and a saved-fight reload.
+
+## 2026-12-29 — Interface and difficulty update validation
+
+- Removed the persistent objective and keyboard legend from gameplay; objective is in the journal and controls are in the field guide.
+- Added orientation-specific touch settings; existing controller connection detection now hides touch UI even when another input is used. Fullscreen has a browser-dependent fallback.
+- Expanded puzzles and migrated solved legacy states. Changed unfinished puzzles restart under the new rules.
+- Increased boss health and attack pressure. The old final-boss regression test attempted to tank targeted attacks, which is no longer viable. It now moves to a safe arena position when the beam warning is visible and verifies the entire campaign still completes.
+- Added original audio assets and settings. Playback requires browser audio permission; device-specific audio, browser fullscreen and physical touch/controller behavior need manual verification.

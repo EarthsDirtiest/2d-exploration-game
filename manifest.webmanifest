@@ -1,0 +1,1 @@
+{"name":"The Lantern Wilds","short_name":"Lantern Wilds","start_url":"./","scope":"./","display":"fullscreen","display_override":["fullscreen","standalone"],"background_color":"#101b1e","theme_color":"#101b1e","orientation":"any","icons":[{"src":"lantern-icon.png","sizes":"192x192","type":"image/png"},{"src":"lantern-icon-512.png","sizes":"512x512","type":"image/png"}]}

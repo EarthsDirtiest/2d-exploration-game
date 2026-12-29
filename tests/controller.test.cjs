@@ -49,7 +49,7 @@ function focusByDown(id){for(let i=0;i<80&&t.pad.focusId!==id;i++)press(13);asse
 assert.equal(t.stickVector(.14,.02).x,0);
 assert(Math.abs(Math.hypot(...Object.values(t.stickVector(1,1)))-1)<1e-8);
 assert(t.stickVector(.5,0).x>0&&t.stickVector(.5,0).x<.5);
-pads=[g];down(0);step();assert.equal(t.getMode(),'title','connection button cannot activate menu');assert(t.pad.active);assert(get('titleControls').textContent.includes('A Select'));up(0);step();
+pads=[g];down(0);step();assert.equal(t.getMode(),'title','connection button cannot activate menu');assert(t.pad.active);assert(get('game').classes.has('controller-connected'));assert(get('titleControls').textContent.includes('A Select'));up(0);step();
 assert.equal(t.pad.focusId,'start');press(0);assert.equal(t.getMode(),'dialog');assert.equal(t.pad.focusId,'beginChapter');down(0);step(15);assert.equal(t.getMode(),'play');step(15);assert.equal(t.getMode(),'play','holding confirm does not re-interact');up(0);step();
 const p=t.getPlayer(),y=p.y;g.axes[1]=-.09;step(5);assert.equal(p.y,y);g.axes[1]=-1;step(5);assert(p.y<y);g.axes[1]=0;const at=p.y;step(3);assert.equal(p.y,at);press(12);assert(p.y<at,'D-pad moves');
 g.axes[0]=1;down(1);step();assert(Math.abs(t.getDashAngle())<.05);assert(t.getStamina()<100);up(1);g.axes[0]=0;step(6);
@@ -62,8 +62,13 @@ moveTo('shop-1');s.coins=1000;press(0);assert.equal(t.getMode(),'shop');focusByD
 t.gainXP(45*9);press(7);focusByDown('skill-might');press(0);assert.equal(s.build.skills.might,1);press(1);
 t.discoverRune('oak');press(7);focusByDown('acceptRune');press(0);assert(s.build.runes.includes('oak'));press(1);
 press(9);focusByDown('customizePause');press(0);assert.equal(t.getMode(),'customize');focusByDown('character-coat');const coat=get('character-coat').value;press(15);assert.notEqual(get('character-coat').value,coat);focusByDown('characterName');press(0);assert(!get('padNameKeyboard').hidden);focusByDown('padErase');press(0);focusByDown('padLetter0');press(0);press(1);assert(get('padNameKeyboard').hidden);focusByDown('saveCharacter');press(0);assert.equal(t.getMode(),'play');assert(JSON.parse(storage.get('lantern-wilds-character-v1')).name.endsWith('A'));
-g.axes[1]=-1;step(2);pads=[];step();assert.equal(t.getMode(),'pause');assert.equal(t.pad.y,0);assert(!t.pad.attack);
-g.id='DualSense Wireless Controller';g.axes=[0,0,0,0];pads=[g];step();press(1);assert.equal(t.getMode(),'play');assert.equal(get('nearKey').textContent,'×');assert.equal(get('mapKey').textContent,'L1');assert.equal(get('potionLabel').textContent,'✚ Potion (△)');
+g.axes[1]=-1;step(2);pads=[];step();assert(!get('game').classes.has('controller-connected'));assert.equal(t.getMode(),'pause');assert.equal(t.pad.y,0);assert(!t.pad.attack);
+g.id='DualSense Wireless Controller';g.axes=[0,0,0,0];pads=[g];step();press(1);assert.equal(t.getMode(),'play');assert.equal(get('nearKey').textContent,'×');assert(get('titleControls').textContent.includes('× Select'));assert.equal(get('potionLabel').textContent,'✚');
 g.axes[1]=-1;step();focused=false;step();assert.equal(t.pad.y,0);focused=true;step();assert.equal(t.pad.y,0,'must release before moving again');g.axes[1]=0;step();g.axes[1]=-1;step();assert(t.pad.y<0);g.axes[1]=0;step();
-for(const cb of windowEvents.pointerdown)cb({});assert(!t.pad.active);assert.equal(get('nearKey').textContent,'E');
+for(const cb of windowEvents.pointerdown)cb({});assert(!t.pad.active);assert(get('game').classes.has('controller-connected'));assert.equal(get('nearKey').textContent,'E');
+get('pauseButton').onclick();get('touchPause').onclick();get('touchSlider0').value='27';get('touchSlider0').oninput();get('saveTouch').onclick();assert.equal(JSON.parse(storage.get('lantern-wilds-touch-v1')).landscape[0][0],27);assert.equal(get('joystick').style['--control-x'],'27%');
+get('pauseButton').onclick();get('touchPause').onclick();get('resetTouch').onclick();get('saveTouch').onclick();assert.equal(JSON.parse(storage.get('lantern-wilds-touch-v1')).landscape[0][0],12);
+get('journalButton').onclick();assert(get('panelContent').innerHTML.includes('CURRENT OBJECTIVE'));t.closePanel();
+get('pauseButton').onclick();get('audioPause').onclick();get('audio-music').value='20';get('audio-music').oninput();get('audioDone').onclick();assert.equal(JSON.parse(storage.get('lantern-wilds-audio-v1')).music,20);
+get('pauseButton').onclick();get('help').onclick();assert(get('panelContent').innerHTML.includes('Keyboard: WASD'));get('guideDone').onclick();assert.equal(t.getMode(),'play');
 console.log('PASS standard gamepad detection, dead zone, movement, dash, attack, potion, menus, shop, skills, runes, appearance/name editor, button edge handling, disconnect, resume, PlayStation prompts, keyboard/mouse fallback.');
