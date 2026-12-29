@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111d20">
 <title>The Lantern Wilds</title>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <main id="game" aria-label="The Lantern Wilds exploration game">
@@ -15,8 +15,8 @@
     <div class="brand"><div class="sigil">✦</div><div><h1>THE LANTERN WILDS</h1><p id="region">Hearthwood</p></div></div>
     <div class="objective"><div class="eyebrow" id="chapterHud">I · THE LOST LIGHTS</div><p id="objective">Find the six lost lanterns.</p><div id="lanterns" aria-label="Lanterns recovered"></div><div class="progress-label"><span id="counter">0 / 6 lanterns</span><span id="explored">0% explored</span></div><div class="progress-track"><div id="progress"></div></div></div>
     <div class="mapbox"><canvas id="minimap" width="176" height="132" aria-label="Minimap"></canvas><div class="mapcaption"><span id="mapIsland">ISLE OF VEIL</span><span>N ↑</span></div></div>
-    <div id="partyHud" class="party-hud" hidden><button id="partyButton" aria-label="View party">♟ Party</button><span id="partyStatus"></span></div><div class="toolbar"><button id="mapButton" aria-label="Open map"><kbd>M</kbd><span>Map</span></button><button id="journalButton" aria-label="Open journal"><kbd>J</kbd><span>Journal</span></button><button id="pauseButton" aria-label="Pause game"><span>Ⅱ</span><span>Pause</span></button></div>
-    <div class="combat-hud" aria-label="Combat status"><div class="rank-line"><b id="heroRank">LV 1</b><div class="xp-track"><div id="xpBar"></div></div><span id="statusEffect"></span></div><div class="combat-top"><div class="health-label"><span>♥</span> <b id="hpValue">100 / 100</b></div><div class="coin-count"><span class="coin-icon">◈</span> <b id="coins">0</b> <span>coins</span></div></div><div class="health-track"><div id="healthBar"></div></div><div class="stamina-track"><div id="staminaBar"></div></div><div class="equipment"><span id="weaponIcon">⚔</span><div><span class="equip-label">EQUIPPED</span><strong id="weaponName">Wayfarer’s Blade</strong></div><button id="weaponsButton" aria-label="Open inventory" title="Weapons (I)">I</button></div><button id="potionButton" class="potion-hud" aria-label="Use healing potion (Q)"><span>✚ Potion (Q)</span><b id="potionCount">3</b></button></div><div class="boss-hud" id="bossHud" hidden><div class="boss-heading"><span id="bossName">Guardian</span><span id="bossHP"></span></div><div class="boss-track"><div id="bossHealth"></div></div></div>
+    <div id="partyHud" class="party-hud" hidden><button id="partyButton" aria-label="View party">♟ Party</button><span id="partyStatus"></span></div><div class="toolbar"><button id="mapButton" aria-label="Open map"><kbd>M</kbd><span>Map</span></button><button id="journalButton" aria-label="Open journal"><kbd>J</kbd><span>Journal</span></button><button id="progressionButton" aria-label="Open character progression" title="Skill tree and runes (K)"><kbd>K</kbd><span>Progress</span><b id="progressionBadge" hidden></b></button><button id="pauseButton" aria-label="Pause game"><span>Ⅱ</span><span>Pause</span></button></div>
+    <div class="combat-hud" aria-label="Combat status"><div class="rank-line"><b id="heroRank">LV 1</b><div class="xp-track"><div id="xpBar"></div></div><span id="statusEffect"></span></div><div class="combat-top"><div class="health-label"><span>♥</span> <b id="hpValue">100 / 100</b></div><div class="coin-count"><span class="coin-icon">◈</span> <b id="coins">0</b> <span>coins</span></div></div><div class="health-track"><div id="healthBar"></div></div><div class="stamina-track"><div id="staminaBar"></div></div><div class="equipment"><span id="weaponIcon">⚔</span><div><span class="equip-label">EQUIPPED</span><strong id="weaponName">Wayfarer’s Blade</strong></div><button id="weaponsButton" aria-label="Open inventory" title="Weapons (I)">I</button></div><button id="potionButton" class="potion-hud" aria-label="Use healing potion (Q)"><span>✚ Potion (Q)</span><b id="potionCount">3 / 5</b></button></div><div class="boss-hud" id="bossHud" hidden><div class="boss-heading"><span id="bossName">Guardian</span><span id="bossHP"></span></div><div class="boss-track"><div id="bossHealth"></div></div></div>
     <div id="toast" role="status"></div>
     <div id="near" hidden><span class="key">E</span><span id="nearText"></span></div>
     <div id="hint">WASD / ARROWS <span>Move</span> · SPACE / CLICK <span>Attack</span> · E <span>Interact</span> · SHIFT <span>Dash</span> · Q <span>Potion</span> · M <span>Map</span></div>
@@ -40,7 +40,7 @@
     </article>
   </div>
 </main>
-<script src="multiplayer.js?v=5"></script>
-<script src="game.js?v=5"></script>
+<script src="multiplayer.js?v=6"></script>
+<script src="game.js?v=6"></script>
 </body>
 </html>

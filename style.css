@@ -47,3 +47,45 @@
 .party-member small{color:#c6cba8;font-size:10px;letter-spacing:.06em}
 .connection-status{color:#dfcf9e;font:13px/1.5 system-ui;min-height:20px;margin-top:8px}
 @media(max-width:650px){.party-hud{top:auto;bottom:115px;left:50%;font-size:10px;max-width:90%;padding:4px}.character-editor{grid-template-columns:104px 1fr;gap:10px}.character-preview{min-height:130px;padding:4px}.character-fields{gap:8px}.character-fields input,.character-fields select,.lobby-fields input{padding:8px}.title-panel{max-height:calc(100dvh - 24px);overflow-y:auto}}
+
+/* Character progression: branching paths and three personal rune slots. */
+#progressionButton{position:relative}
+#progressionBadge{position:absolute;top:-6px;right:-5px;padding:2px 5px;min-width:16px;border-radius:12px;background:#d9bd7a;color:#142629;font:bold 10px system-ui}
+.progression-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0 0 16px}
+.progression-summary>div{border:1px solid #9cad985e;background:#d0d5aa0b;text-align:center;padding:11px 5px;border-radius:4px}
+.progression-summary strong{display:block;color:#f3dda2;font:24px Georgia}
+.progression-summary span{font:11px system-ui;color:#a8bdb0}
+.progression-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.progression-tabs button{border:1px solid #8eaa9566;background:#203737;padding:10px;font:600 13px system-ui;color:#d0ddc8;border-radius:4px}
+.progression-tabs button.selected{background:#d9bd7a;color:#152729;border-color:#edcf93}
+.skill-tree{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.skill-branch{min-width:0;padding:10px;border:1px solid #9cad984a;border-top:3px solid var(--branch);border-radius:4px;background:#102426}
+.skill-branch h3{display:flex;align-items:center;gap:5px;color:var(--branch);font-size:17px;margin-bottom:14px}
+.skill-node{position:relative;background:#263f3d;border:1px solid #9cad9840;border-radius:4px;padding:9px 7px;margin-top:16px}
+.skill-node:not(:first-of-type)::before{position:absolute;content:'';height:16px;width:1px;background:var(--branch);top:-17px;left:50%}
+.skill-node.locked{opacity:.55}
+.skill-node-top{display:flex;justify-content:space-between;align-items:baseline;gap:4px}
+.skill-node h4,.rune-slot h4{font:600 13px system-ui;color:#f1ddaf;margin:0;line-height:1.35}
+.skill-node-top span{font:11px system-ui;color:var(--branch);white-space:nowrap}
+.skill-node p,.rune-slot p{font:11px/1.35 system-ui;color:#b9cbbe;margin:5px 0 8px;min-height:29px}
+.skill-pips{display:flex;gap:4px;margin:7px 0}
+.skill-pips i{flex:1;background:#0c2022;height:4px;border-radius:5px}
+.skill-pips i.filled{background:var(--branch)}
+.skill-node .weapon-action{width:100%;padding:7px 3px;font-size:11px;white-space:normal}
+.rune-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.rune-slot{display:flex;flex-direction:column;align-items:center;text-align:center;min-height:120px;padding:12px 6px;border:1px solid var(--rune,#7c9580);background:#253d3a;border-radius:4px}
+.rune-slot>span{font:34px Georgia;color:var(--rune,#96ada0);margin-bottom:7px}
+.rune-slot.empty{border-style:dashed;background:#12292a}
+.rune-slot.empty h4{color:#8eaa98;font-weight:400}
+.rune-discovery{border:1px solid var(--rune);background:#102729;padding:15px;margin-top:17px;border-radius:5px}
+.rune-discovery-head{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.rune-discovery-head>span{display:grid;place-items:center;width:52px;height:52px;flex-shrink:0;border:1px solid var(--rune);color:var(--rune);font-size:32px;border-radius:5px}
+.rune-discovery-head h3{margin:5px 0;color:var(--rune)}
+.rune-discovery-head p{font:13px system-ui;margin:0}
+.rune-replacements{display:grid;gap:7px}
+.rune-replacements button{margin:0;text-align:left;display:flex;flex-direction:column;gap:3px}
+.rune-replacements small{font:11px system-ui;color:#dbb4a1}
+.progression-foot{font:12px system-ui!important;color:#a9c1b2!important;margin:16px 0 0;padding-top:12px;border-top:1px solid #9cad9840}
+@media(max-width:680px){.skill-tree{grid-template-columns:1fr}.skill-branch{padding:10px}.skill-node p{min-height:0}.skill-node{padding:12px}.skill-node .weapon-action{font-size:12px}.progression-summary strong{font-size:20px}.rune-slot{min-height:110px}.rune-slot h4{font-size:12px}.rune-slot p{font-size:10px}.rune-discovery{padding:11px}.toolbar{max-width:118px}}
+
+@media(max-width:350px){.objective,.combat-hud{width:172px}.progression-summary span{font-size:10px}}

@@ -1,5 +1,5 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
-const src=fs.readFileSync(path.join(__dirname,'..','game.js'),'utf8').replace("setMode('title');requestAnimationFrame(tick);","setMode('title');globalThis.test={showMultiplayer,showCustomization,connectLobby,leaveMultiplayer,showLobby,handleMessage,remoteAction,updateRemotePlayers,sendSnapshots,snapshot,applySnapshot,updateCombat,damageActor,remoteAttack,partySpawn,start,newState,readSave,save,tick,keys,cleanCharacter,interact,buyOrEquip,showInventory,activateBoss,hitEnemy,nextChapter,closePanel,drawMap,render,hostActive,guestActive,getMode:()=>mode,getMP:()=>mp,getState:()=>state,getPlayer:()=>player,getEnemies:()=>enemies,getBoss:()=>boss,getPlaces:()=>places,getCharacter:()=>character,getCrates:()=>crates,getRelics:()=>relics,getShop:()=>shop,getSanctuary:()=>sanctuary,maxHp,world:()=>worldStage};requestAnimationFrame(tick);");
+const src=fs.readFileSync(path.join(__dirname,'..','game.js'),'utf8').replace("setMode('title');requestAnimationFrame(tick);","setMode('title');globalThis.test={showMultiplayer,showCustomization,connectLobby,leaveMultiplayer,showLobby,handleMessage,remoteAction,updateRemotePlayers,sendSnapshots,snapshot,applySnapshot,updateCombat,damageActor,remoteAttack,partySpawn,start,newState,readSave,save,tick,keys,cleanCharacter,interact,buyOrEquip,showInventory,activateBoss,hitEnemy,nextChapter,closePanel,drawMap,render,hostActive,guestActive,getMode:()=>mode,getMP:()=>mp,getState:()=>state,getPlayer:()=>player,getEnemies:()=>enemies,getBoss:()=>boss,getPlaces:()=>places,getCharacter:()=>character,getCrates:()=>crates,getRelics:()=>relics,getShop:()=>shop,getSanctuary:()=>sanctuary,maxHp,gainXP,changeBuild,showProgression,enemyXP,resetEnemy,damageValue,skillPoints,world:()=>worldStage};requestAnimationFrame(tick);");
 let now=1000,nextId=0;const queue=[],rooms=new Map();
 const flush=()=>{let n=0;while(queue.length){if(++n>3000)throw Error('message loop');queue.shift()()}};
 function network(){
@@ -30,7 +30,7 @@ host.get('launchParty').onclick();flush();assert(h.hostActive());assert(g.guestA
 h.closePanel();g.closePanel();
 let a=[...h.getMP().members.values()][0],oldX=a.x,oldY=a.y;g.keys.add('d');g.tick(100);g.tick(150);flush();assert(a.input.x>0);for(let i=0;i<8;i++){now+=50;h.updateRemotePlayers(.05)}assert(Math.hypot(a.x-oldX,a.y-oldY)>0);h.sendSnapshots(1);flush();assert(Math.abs(g.getPlayer().x-a.x)<.11);g.keys.clear();
 // Move guest to a spawn, attack from guest, and share the enemy's death and reward.
-let e=h.getEnemies().find(e=>e.kind==='moss');a.x=e.x;a.y=e.y+24;let attacks=0;while(e.hp>0){a.cd=0;h.remoteAttack(a);if(++attacks>10)throw Error('guest attack did not kill enemy')};a.x=e.x;a.y=e.y;h.updateCombat(.016);assert(h.getState().coins>=e.stats.reward);h.sendSnapshots(1);flush();assert.equal(g.getState().coins,h.getState().coins);assert.equal(g.getEnemies().find(x=>x.kind==='moss').hp,0);
+let e=h.getEnemies().find(e=>e.kind==='moss');a.x=e.x;a.y=e.y+24;let attacks=0;while(e.hp>0){a.cd=0;h.remoteAttack(a);if(++attacks>10)throw Error('guest attack did not kill enemy')};a.x=e.x;a.y=e.y;h.updateCombat(.016);assert(h.getState().coins>=e.stats.reward);h.sendSnapshots(1);flush();assert.equal(g.getState().coins,h.getState().coins);assert.equal(g.getEnemies().find(x=>x.kind==='moss').hp,0);h.gainXP(720);h.resetEnemy(e);h.sendSnapshots(1);flush();assert.equal(g.getEnemies().find(x=>x.kind==='moss').stats.level,e.stats.level);assert.equal(g.getEnemies().find(x=>x.kind==='moss').maxHp,e.maxHp);
 // The host verifies proximity and cannot be tricked into buying or collecting across the map.
 let crate=h.getCrates()[0],coins=h.getState().coins;a.x=h.getShop().x;a.y=h.getShop().y;now+=200;h.remoteAction(a,{action:'interact',value:crate.id});assert(!h.getState().opened.includes(crate.id));assert.equal(h.getState().coins,coins);
 for(let stage=1;stage<=3;stage++){
@@ -40,10 +40,19 @@ for(let stage=1;stage<=3;stage++){
  // Concurrent open cannot double-award a crate.
  const p=h.getCrates()[0],before=h.getState().coins;a.x=p.x;a.y=p.y;now+=200;h.remoteAction(a,{action:'interact',value:p.id});assert.equal(h.getState().coins,before);
  for(const p of h.getRelics()){a.x=p.x;a.y=p.y;now+=200;h.remoteAction(a,{action:'interact',value:p.id})}
- h.sendSnapshots(1);flush();assert.equal(g.getState().lit.length,h.getRelics().length);assert.equal(g.getState().opened.length,8);
- a.x=h.getShop().x;a.y=h.getShop().y;now+=200;h.remoteAction(a,{action:'equip',value:'iron'});assert.equal(a.equipped,'iron');assert.equal(h.getState().equipped,'blade');
+ h.sendSnapshots(1);flush();assert.equal(g.getState().lit.length,h.getRelics().length);assert.equal(g.getState().opened.length,8);assert.equal(g.getState().potions,5);assert(h.getState().potions<=5);assert(a.potions<=5);assert(g.getState().build.pending.length>=3);
+ if(stage===1){
+  assert.equal(g.getState().build.pending.length,3);assert(h.getState().build.pending.length===3);
+  assert(h.changeBuild(null,'skill','vitality'));assert.equal(h.getState().build.skills.vitality,1);
+  now+=200;h.remoteAction(a,{action:'skill',value:'might'});assert.equal(a.build.skills.might,1);assert.equal(h.getState().build.skills.might,undefined);
+  for(const id of ['ember','oak','wind']){now+=200;h.remoteAction(a,{action:'rune',value:{id}})}
+  assert.equal(a.build.runes.length,3);assert.equal(h.getState().build.runes.length,0);
+  h.sendSnapshots(1);flush();assert.equal(g.getState().build.runes.length,3);assert.equal(g.getState().build.skills.might,1);assert.equal(g.maxHp(),h.maxHp(a));
+ }
+ if(stage===2){now+=200;h.remoteAction(a,{action:'rune',value:{id:'tide'}});assert(!a.build.runes.includes('tide'));now+=200;h.remoteAction(a,{action:'rune',value:{id:'tide',replace:'oak'}});assert(a.build.runes.includes('tide'));assert(!a.build.runes.includes('oak'));assert.equal(a.build.runes.length,3)}
+ a.x=h.getShop().x;a.y=h.getShop().y;now+=200;let cash=h.getState().coins;h.remoteAction(a,{action:'buyPotion'});assert.equal(h.getState().coins,cash);assert.equal(a.potions,5);now+=200;h.remoteAction(a,{action:'equip',value:'iron'});assert.equal(a.equipped,'iron');assert.equal(h.getState().equipped,'blade');
  a.x=h.getSanctuary().x;a.y=h.getSanctuary().y;now+=200;h.remoteAction(a,{action:'interact',value:'sanctuary'});assert(h.getState().bossActive);h.sendSnapshots(1);flush();assert(g.getState().bossActive);assert.equal(g.getBoss().hp,h.getBoss().hp);
- let boss=h.getBoss();a.x=boss.x;a.y=boss.y+30;a.hurt=0;const hp=a.hp;h.damageActor(a,15);assert.equal(a.hp,hp-15);assert.equal(h.getState().hp,h.maxHp());now+=200;h.remoteAction(a,{action:'potion'});assert(a.hp>hp-15);h.remoteAction(a,{action:'dash'});assert(a.stamina<100);a.dash=0;
+ let boss=h.getBoss();a.x=boss.x;a.y=boss.y+30;a.hurt=0;const hp=a.hp;h.damageActor(a,15);assert.equal(a.hp,hp-15);assert.equal(h.getState().hp,h.maxHp());now+=200;h.remoteAction(a,{action:'potion'});assert(a.hp>hp-15);assert.equal(a.potions,4);assert(h.getState().potions<=5);h.remoteAction(a,{action:'dash'});assert(a.stamina<100);a.dash=0;
  let count=0;while(boss.hp>0){a.cd=0;h.remoteAttack(a);if(++count>100)throw Error('boss failed to die')};
  assert(h.getState().bossDefeated);h.sendSnapshots(1);flush();assert(g.getState().bossDefeated);
  if(stage<3){assert(h.nextChapter());h.sendSnapshots(1);flush();assert.equal(g.world(),stage+1);assert.equal(g.getState().lit.length,0);assert.equal(g.getState().opened.length,0);h.closePanel();g.closePanel();}
@@ -51,7 +60,7 @@ for(let stage=1;stage<=3;stage++){
 }
 h.render(2);g.render(2);
 // Late join receives current chapter and victory; lobby size cap and disconnect behavior.
-const late=makeClient();late.t.connectLobby(false,'ABCDEFGHJK');flush();assert(late.t.guestActive());assert(late.t.getState().win);assert.equal(late.t.world(),3);
+const late=makeClient();late.t.connectLobby(false,'ABCDEFGHJK');flush();assert(late.t.guestActive());assert(late.t.getState().win);assert.equal(late.t.world(),3);assert.equal(late.t.getState().build.pending.length,9);assert.equal(late.t.getState().build.runes.length,0);assert.equal(late.t.getState().potions,3);
 const third=makeClient();third.t.connectLobby(false,'ABCDEFGHJK');flush();assert(third.t.guestActive());assert.equal(h.getMP().members.size,3);
 const extra=makeClient();extra.t.connectLobby(false,'ABCDEFGHJK');flush();assert.equal(extra.t.getMP(),null);assert.equal(extra.t.getMode(),'multiplayer');
 h.leaveMultiplayer();flush();assert.equal(g.getMP(),null);assert.equal(late.t.getMP(),null);assert.equal(third.t.getMP(),null);assert.equal(h.readSave().coins,111);assert.equal(host.store.get('lantern-wilds-v1'),soloText);assert(!guest.store.has('lantern-wilds-v1'));

@@ -30,7 +30,72 @@ const camp={...point(52,41),name:'Wayfarer’s Camp',type:'camp'};
 const sanctuary={...point(54,67),name:'The Heart of Veil',type:'sanctuary'};
 const shop={x:camp.x-98,y:camp.y+22,name:'The Iron Lantern',type:'shop'};
 const fortune={x:camp.x+98,y:camp.y+22,name:'Fortune’s Hollow',type:'fortune'};
-const SAFE_RADIUS=175;
+const SAFE_RADIUS=175,MAX_POTIONS=5,POTION_PRICE=45,MAX_RANK=30,RUNE_LIMIT=3,PROTOCOL=6;
+const ENEMY_CAPS=[5,15,30];
+const SKILL_BRANCHES=[
+ {name:'Vanguard',icon:'⚔',color:'#e4ae7c',nodes:[
+  {id:'might',name:'Steel Resolve',desc:'+5% weapon damage per rank',max:3,stat:'damage',value:.05},
+  {id:'tempo',name:'Quickblade',desc:'+4% attack speed per rank',max:3,stat:'attack',value:.04},
+  {id:'mastery',name:'Weapon Mastery',desc:'+6% weapon damage per rank',max:4,stat:'damage',value:.06}]},
+ {name:'Guardian',icon:'♜',color:'#a9c7db',nodes:[
+  {id:'vitality',name:'Heartwood',desc:'+10 max health per rank',max:3,stat:'health',value:10},
+  {id:'armor',name:'Iron Ward',desc:'4% less damage taken per rank',max:3,stat:'defense',value:.04},
+  {id:'restoration',name:'Restoration',desc:'+5% max health healed by potions per rank',max:4,stat:'heal',value:.05}]},
+ {name:'Wayfarer',icon:'✧',color:'#a7d6aa',nodes:[
+  {id:'stride',name:'Fleet Foot',desc:'+3% movement speed per rank',max:3,stat:'speed',value:.03},
+  {id:'endurance',name:'Deep Breath',desc:'+12% stamina recovery per rank',max:3,stat:'stamina',value:.12},
+  {id:'evasion',name:'Windstep',desc:'Dash spends 3 less stamina per rank',max:4,stat:'dash',value:3}]}
+];
+const RUNES=[
+ {id:'ember',name:'Ember Rune',icon:'✦',color:'#f5ad79',desc:'+15% weapon damage',stat:'damage',value:.15},
+ {id:'oak',name:'Oakheart Rune',icon:'◆',color:'#c3e09a',desc:'+25 max health',stat:'health',value:25},
+ {id:'wind',name:'Wind Rune',icon:'➶',color:'#a9e3db',desc:'+12% movement speed',stat:'speed',value:.12},
+ {id:'tide',name:'Tide Rune',icon:'◈',color:'#9dd9f5',desc:'+15% max health healed by potions',stat:'heal',value:.15},
+ {id:'silver',name:'Silver Ward',icon:'♜',color:'#c3cfea',desc:'10% less damage taken',stat:'defense',value:.10},
+ {id:'storm',name:'Storm Rune',icon:'ϟ',color:'#c6b3f5',desc:'+15% attack speed',stat:'attack',value:.15},
+ {id:'dawn',name:'Dawn Rune',icon:'☀',color:'#ffe098',desc:'+24% weapon damage',stat:'damage',value:.24},
+ {id:'phoenix',name:'Phoenix Rune',icon:'✧',color:'#f6aa9a',desc:'+40 max health',stat:'health',value:40},
+ {id:'comet',name:'Comet Rune',icon:'✶',color:'#d8c6ff',desc:'+35% stamina recovery',stat:'stamina',value:.35}
+];
+const runeById=id=>RUNES.find(r=>r.id===id);
+const newBuild=()=>({skills:{},runes:[],pending:[]});
+function runeForCrate(stage,index){const slot=[0,3,6].indexOf(index);return slot<0?null:RUNES[(stage-1)*3+slot].id}
+function cleanBuild(raw,rank,discovered=[]){
+ const b=newBuild(),v=raw&&typeof raw==='object'?raw:{};let left=Math.max(0,rank-1);
+ for(const branch of SKILL_BRANCHES){let unlocked=true;for(const node of branch.nodes){const n=unlocked?Math.min(left,node.max,numberOr(v.skills?.[node.id])):0;if(n)b.skills[node.id]=n;left-=n;unlocked=n>=2}}
+ const ids=a=>Array.isArray(a)?[...new Set(a.filter(id=>typeof id==='string'&&runeById(id)&&discovered.includes(id)))]:[];
+ b.runes=ids(v.runes).slice(0,RUNE_LIMIT);b.pending=ids(v.pending).filter(id=>!b.runes.includes(id));return b
+}
+function buildFor(a){return a&&a!==player?a.build:state.build}
+function skillPoints(b=state.build){return Math.max(0,playerRank()-1-Object.values(b.skills).reduce((sum,n)=>sum+n,0))}
+function bonus(stat,a){const b=buildFor(a);let total=0;if(!b)return 0;for(const branch of SKILL_BRANCHES)for(const n of branch.nodes)if(n.stat===stat)total+=(b.skills[n.id]||0)*n.value;for(const id of b.runes){const q=runeById(id);if(q&&q.stat===stat)total+=q.value}return total}
+function skillAvailable(b,id){for(const branch of SKILL_BRANCHES){const i=branch.nodes.findIndex(n=>n.id===id);if(i<0)continue;const n=branch.nodes[i];return skillPoints(b)>0&&(b.skills[id]||0)<n.max&&(i===0||(b.skills[branch.nodes[i-1].id]||0)>=2)}return false}
+function changeBuild(a,action,value){
+ const b=buildFor(a);if(!b)return false;const oldMax=maxHp(a);
+ if(action==='skill'){if(typeof value!=='string'||!skillAvailable(b,value))return false;b.skills[value]=(b.skills[value]||0)+1}
+ else if(action==='rune'){
+  const id=value?.id,replace=value?.replace;if(!b.pending.includes(id)||b.runes.includes(id))return false;
+  if(value.decline===true){b.pending=b.pending.filter(x=>x!==id)}
+  else{if(b.runes.length>=RUNE_LIMIT){const i=b.runes.indexOf(replace);if(i<0)return false;b.runes.splice(i,1,id)}else{if(replace!=null)return false;b.runes.push(id)}b.pending=b.pending.filter(x=>x!==id)}
+ }else return false;
+ const newMax=maxHp(a),delta=newMax-oldMax;
+ if(a&&a!==player)a.hp=clamp(a.hp+Math.max(0,delta),1,newMax);else state.hp=clamp(state.hp+Math.max(0,delta),1,newMax);
+ dirty=true;updateCombatHud();save();return true
+}
+function discoverRune(id){
+ if(!runeById(id)||state.runeDiscoveries.includes(id))return false;
+ state.runeDiscoveries.push(id);state.build.pending.push(id);
+ if(hostActive())for(const a of mp.members.values())a.build.pending.push(id);
+ dirty=true;return true
+}
+function potionCount(a){return a&&a!==player?a.potions:state.potions}
+function setPotions(a,n){const value=clamp(Math.floor(n),0,MAX_POTIONS);if(a&&a!==player)a.potions=value;else state.potions=value;dirty=true;return value}
+function addPotions(a,n){const old=potionCount(a);return setPotions(a,old+n)-old}
+function healFraction(a){return .55+bonus('heal',a)}
+function dashCost(a){return 35-bonus('dash',a)}
+function attackTime(w,a){return w.cooldown/(1+bonus('attack',a))}
+function damageTaken(amount,a){return Math.max(1,Math.round(amount*(1-Math.min(.65,bonus('defense',a)))))}
+
 const CHAPTERS=[
  {name:'Isle of Veil',subtitle:'I · THE LOST LIGHTS',lanterns:6,treasure:'dagger',guardian:'The Hollow Warden',bossHp:280,bossDamage:25,bossColor:'#e7ba78',story:'When the six lanterns went dark, the roads became dangerous. Their keepers vanished, leaving the Heart of Veil sealed by a guardian that no longer recognizes the light.',victory:'The Warden lowers its blade. Beneath the altar, a passage opens into the mist. The keepers did not disappear: they followed the light to another shore.'},
  {name:'The Drowned Vale',subtitle:'II · ECHOES IN THE MIST',lanterns:4,treasure:'emberlance',guardian:'The Tidebound Oracle',bossHp:520,bossDamage:32,bossColor:'#86d5db',story:'Beyond the mist lies a drowned kingdom. Its bells ring beneath the water. Four memory lanterns hold the names of those who resisted the shadow.',victory:'The Oracle dissolves into a tide of silver light. Its final memory reveals the source of the darkness: a crown beneath an island of ash.'},
@@ -58,20 +123,20 @@ const chapterKeepsakes=[
 ];
 const additionalWeapons=[
  {id:'dagger',name:'Moonfang Daggers',icon:'✧',cost:0,damage:31,range:46,cooldown:.24,desc:'Chest reward. Blazing-fast close strikes.',color:'#a9e3dd',kind:'sword',loot:true},
- {id:'frostblade',name:'Frostforged Edge',icon:'⚔',cost:190,damage:72,range:65,cooldown:.39,desc:'A precise blade for the drowned kingdom.',color:'#a4ddf2',kind:'sword',stage:2},
+ {id:'frostblade',name:'Frostforged Edge',icon:'⚔',cost:1100,damage:72,range:65,cooldown:.39,desc:'A precise blade for the drowned kingdom.',color:'#a4ddf2',kind:'sword',stage:2},
  {id:'emberlance',name:'Ember Lance',icon:'➶',cost:0,damage:89,range:112,cooldown:.50,desc:'Chest reward. Pierces enemies at long melee range.',color:'#fac29a',kind:'spear',loot:true},
- {id:'stormaxe',name:'Thundercleaver',icon:'⛏',cost:290,damage:125,range:80,cooldown:.72,desc:'A devastating wide arc.',color:'#c7b2fa',kind:'axe',stage:2},
- {id:'sunblade',name:'Sunsteel Greatsword',icon:'⚔',cost:420,damage:142,range:76,cooldown:.44,desc:'The blade of the legendary keepers.',color:'#ffdb83',kind:'sword',stage:3},
+ {id:'stormaxe',name:'Thundercleaver',icon:'⛏',cost:1750,damage:125,range:80,cooldown:.72,desc:'A devastating wide arc.',color:'#c7b2fa',kind:'axe',stage:2},
+ {id:'sunblade',name:'Sunsteel Greatsword',icon:'⚔',cost:2700,damage:142,range:76,cooldown:.44,desc:'The blade of the legendary keepers.',color:'#ffdb83',kind:'sword',stage:3},
  {id:'starbow',name:'Starfall Bow',icon:'➶',cost:0,damage:105,range:270,cooldown:.48,desc:'Chest reward. Piercing celestial arrows.',color:'#c4bfff',kind:'bow',loot:true},
- {id:'crownreaper',name:'Crown Reaper',icon:'⛏',cost:600,damage:200,range:96,cooldown:.82,desc:'A massive weapon forged in the royal flames.',color:'#ffae85',kind:'axe',stage:3}
+ {id:'crownreaper',name:'Crown Reaper',icon:'⛏',cost:4200,damage:200,range:96,cooldown:.82,desc:'A massive weapon forged in the royal flames.',color:'#ffae85',kind:'axe',stage:3}
 ];
 
 const weapons=[
  {id:'blade',name:'Wayfarer’s Blade',icon:'⚔',cost:0,damage:22,range:49,cooldown:.46,desc:'Reliable starter sword.',color:'#c6d9d4',kind:'sword'},
- {id:'iron',name:'Ironwood Sword',icon:'⚔',cost:35,damage:34,range:55,cooldown:.39,desc:'Faster strikes and a sharper edge.',color:'#d7e4dc',kind:'sword'},
- {id:'spear',name:'Thorn Spear',icon:'➶',cost:65,damage:38,range:91,cooldown:.47,desc:'Keep dangerous creatures at a distance.',color:'#a7dbad',kind:'spear'},
- {id:'axe',name:'Stonecleaver',icon:'⛏',cost:100,damage:67,range:68,cooldown:.72,desc:'Heavy sweeping blows hit multiple targets.',color:'#e4b076',kind:'axe'},
- {id:'bow',name:'Veilbow',icon:'➶',cost:145,damage:43,range:230,cooldown:.57,desc:'Fires a piercing arrow at the nearest enemy.',color:'#c0b9f1',kind:'bow'}
+ {id:'iron',name:'Ironwood Sword',icon:'⚔',cost:140,damage:34,range:55,cooldown:.39,desc:'Faster strikes and a sharper edge.',color:'#d7e4dc',kind:'sword'},
+ {id:'spear',name:'Thorn Spear',icon:'➶',cost:260,damage:38,range:91,cooldown:.47,desc:'Keep dangerous creatures at a distance.',color:'#a7dbad',kind:'spear'},
+ {id:'axe',name:'Stonecleaver',icon:'⛏',cost:420,damage:67,range:68,cooldown:.72,desc:'Heavy sweeping blows hit multiple targets.',color:'#e4b076',kind:'axe'},
+ {id:'bow',name:'Veilbow',icon:'➶',cost:650,damage:43,range:230,cooldown:.57,desc:'Fires a piercing arrow at the nearest enemy.',color:'#c0b9f1',kind:'bow'}
 ];
 weapons.push(...additionalWeapons);
 const enemyKinds={
@@ -184,7 +249,7 @@ function configureWorld(seed,stage){
  for(let i=0;i<8;i++){
   const p=findSite(i+300,places,96),rarity=i===0?'epic':i%3===0?'rare':'common';
   const coins=rarity==='epic'?38+worldStage*25:rarity==='rare'?24+worldStage*14:10+worldStage*8;
-  const item={...p,id:'crate-'+i,name:rarity==='epic'?'Ancient weapon chest':rarity==='rare'?'Rare loot chest':'Supply chest',type:'crate',rarity,coins:coins+Math.floor(seeded(i,991,1)*8),potions:rarity==='common'?1:2,weapon:i===0?chapter().treasure:null};
+  const item={...p,id:'crate-'+i,name:rarity==='epic'?'Ancient weapon chest':rarity==='rare'?'Rare loot chest':'Supply chest',type:'crate',rarity,coins:coins+Math.floor(seeded(i,991,1)*8),potions:rarity==='common'?1:2,weapon:i===0?chapter().treasure:null,rune:runeForCrate(worldStage,i)};
   crates.push(item);places.push(item);
  }
  // Place enemies on or near the connected road network, never inside town or the boss arena.
@@ -249,19 +314,26 @@ saved=readSave();
 let state,player,cam,mode='title',last=performance.now(),elapsed=0,toastTimer=0,nearby=null,dirty=false,saveTimer=0,lastMini=0;
 let enemies=[],projectiles=[],effects=[],attackHeld=false,attackCooldown=0,attackFlash=0,aimAngle=0,hurtCooldown=0,lastCombatHud='',dashTimer=0,dashAngle=0,stamina=100,poisonTimer=0,poisonTick=0,boss=null;
 let ww=innerWidth,hh=innerHeight,zoom=1,dpr=1;
-function newState(){return {v:1,seed:newSeed(),level:1,x:camp.x,y:camp.y+64,lit:[],found:[],opened:[],fog:Array(FW*FH).fill(0),win:false,steps:0,coins:0,hp:100,owned:['blade'],equipped:'blade',drops:[],kills:0,xp:0,potions:3,bossActive:false,bossDefeated:false,history:[],totalCrates:0,totalLanterns:0,totalKeepsakes:0,deaths:0}}
+function newState(){return {v:1,seed:newSeed(),level:1,x:camp.x,y:camp.y+64,lit:[],found:[],opened:[],fog:Array(FW*FH).fill(0),win:false,steps:0,coins:0,hp:100,owned:['blade'],equipped:'blade',drops:[],kills:0,xp:0,potions:3,build:newBuild(),runeDiscoveries:[],bossActive:false,bossDefeated:false,history:[],totalCrates:0,totalLanterns:0,totalKeepsakes:0,deaths:0}}
 function numberOr(v,fallback=0,max=99999999){return Number.isSafeInteger(v)&&v>=0?Math.min(v,max):fallback}
-function playerRank(){return Math.min(20,1+Math.floor(Math.sqrt(state.xp/45)))}
-function maxHp(){return 100+(playerRank()-1)*9}
-function damageValue(w){return Math.round(w.damage*(1+(playerRank()-1)*.045))}
-function gainXP(amount){const old=playerRank();state.xp+=amount;if(playerRank()>old){state.hp=Math.min(maxHp(),state.hp+22);if(hostActive())for(const a of mp.members.values())a.hp=Math.min(maxHp(),a.hp+22);toast('Level '+playerRank()+' · stronger attacks and more health!');}dirty=true}
+function playerRank(){return Math.min(MAX_RANK,1+Math.floor(Math.sqrt(state.xp/45)))}
+function maxHp(a){return 100+(playerRank()-1)*9+bonus('health',a)}
+function damageValue(w,a){return Math.round(w.damage*(1+(playerRank()-1)*.045)*(1+bonus('damage',a)))}
+function gainXP(amount){const old=playerRank();state.xp=Math.max(state.xp,Math.min(45*(MAX_RANK-1)**2,state.xp+Math.max(0,Math.floor(amount))));if(playerRank()>old){state.hp=Math.min(maxHp(),state.hp+22);if(hostActive())for(const a of mp.members.values())a.hp=Math.min(maxHp(a),a.hp+22);if(enemies.length)for(const e of enemies)if(e.kind!=='boss'&&e.hp===e.maxHp&&!e.active&&allActors().every(a=>dist(a,e)>200))rescaleEnemy(e);toast('Level '+playerRank()+' · skill points available!');}dirty=true}
+function enemyXP(e){const rank=playerRank(),gap=rank-e.stats.level;
+ if(e.kind==='boss')return e.stats.xp;
+ if(rank>ENEMY_CAPS[worldStage-1])return Math.max(1,Math.floor(e.stats.xp*(rank===ENEMY_CAPS[worldStage-1]+1?.04:.01)));
+ return Math.max(1,Math.floor(e.stats.xp*(gap>=4?.035:gap===3?.07:gap===2?.18:1)))
+}
 
 function load(s){
  const src=validSave(s)?s:newState(),legacy=!Number.isSafeInteger(src.seed);
  configureWorld(legacy?0:src.seed,Number.isSafeInteger(src.level)?src.level:1);
  state={...src,seed:worldSeed,level:worldStage,lit:[...new Set(src.lit.filter(x=>relics.some(r=>r.id===x)))],found:[...new Set(src.found.filter(x=>caches.some(r=>r.id===x)))],opened:[...new Set((Array.isArray(src.opened)?src.opened:[]).filter(x=>crates.some(r=>r.id===x)))],fog:src.fog.map(x=>x?1:0),steps:Number.isFinite(src.steps)?src.steps:0};
- state.coins=numberOr(src.coins);state.xp=numberOr(src.xp);state.kills=numberOr(src.kills);state.potions=numberOr(src.potions,3,99);state.deaths=numberOr(src.deaths);
+ state.coins=numberOr(src.coins);state.xp=numberOr(src.xp);state.kills=numberOr(src.kills);state.potions=numberOr(src.potions,3,MAX_POTIONS);state.deaths=numberOr(src.deaths);
  state.history=Array.isArray(src.history)?src.history.filter(h=>h&&Number.isInteger(h.level)&&h.level>=1&&h.level<=3).slice(0,3):[];
+ state.runeDiscoveries=Array.isArray(src.runeDiscoveries)?[...new Set(src.runeDiscoveries.filter(id=>runeById(id)))]:[...new Set(crates.filter(p=>state.opened.includes(p.id)&&p.rune).map(p=>p.rune).concat(state.history.flatMap(h=>h.level<worldStage?RUNES.slice((h.level-1)*3,h.level*3).map(r=>r.id):[])))];
+ state.build=cleanBuild(src.build||{pending:state.runeDiscoveries},playerRank(),state.runeDiscoveries);
  state.totalCrates=numberOr(src.totalCrates,state.opened.length);state.totalLanterns=numberOr(src.totalLanterns,state.lit.length);state.totalKeepsakes=numberOr(src.totalKeepsakes,state.found.length);
  state.bossDefeated=!legacy&&!!src.bossDefeated&&state.lit.length===relics.length;state.bossActive=!state.bossDefeated&&!!src.bossActive&&state.lit.length===relics.length;
  state.win=worldStage===CHAPTERS.length&&state.bossDefeated&&!!src.win;
@@ -298,21 +370,21 @@ function resetStick(){joy={x:0,y:0,id:null};$('stick').style.transform='none'}
 function moveStick(e){const r=$('joystick').getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,limit=r.width*.31,l=Math.hypot(dx,dy),f=l>limit?limit/l:1;joy.x=dx*f/limit;joy.y=dy*f/limit;$('stick').style.transform='translate('+dx*f+'px,'+dy*f+'px)'}
 $('joystick').addEventListener('pointerdown',e=>{if(mode!=='play'||joy.id!==null)return;e.preventDefault();joy.id=e.pointerId;$('joystick').setPointerCapture(e.pointerId);moveStick(e)});$('joystick').addEventListener('pointermove',e=>{if(joy.id===e.pointerId)moveStick(e)});for(const ev of ['pointerup','pointercancel','lostpointercapture'])$('joystick').addEventListener(ev,e=>{if(joy.id===e.pointerId)resetStick()});
 const moveKeys=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'];
-window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName)&&k!=='escape')return;if(e.target instanceof HTMLButtonElement&&(k===' '||k==='enter'))return;if(moveKeys.includes(k)||['e','m','j','i','q','shift','escape',' '].includes(k)){e.preventDefault()}if(e.repeat&& !moveKeys.includes(k))return;
- if(mode==='play'){if(moveKeys.includes(k))keys.add(k);else if(k===' '){keys.add(k);attack()}else if(k==='e')interact();else if(k==='q')usePotion();else if(k==='shift')dash();else if(k==='m')showMap();else if(k==='j')showJournal();else if(k==='i')showInventory();else if(k==='escape')pause();}
- else if(k==='escape'&&mode!=='title')closePanel();else if(k==='m'&&mode==='map')closePanel();else if(k==='j'&&mode==='journal')closePanel();else if(k==='i'&&mode==='inventory')closePanel();});
+window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName)&&k!=='escape')return;if(e.target instanceof HTMLButtonElement&&(k===' '||k==='enter'))return;if(moveKeys.includes(k)||['e','m','j','i','k','q','shift','escape',' '].includes(k)){e.preventDefault()}if(e.repeat&& !moveKeys.includes(k))return;
+ if(mode==='play'){if(moveKeys.includes(k))keys.add(k);else if(k===' '){keys.add(k);attack()}else if(k==='e')interact();else if(k==='q')usePotion();else if(k==='shift')dash();else if(k==='m')showMap();else if(k==='j')showJournal();else if(k==='i')showInventory();else if(k==='k')showProgression();else if(k==='escape')pause();}
+ else if(k==='escape'&&mode!=='title')closePanel();else if(k==='m'&&mode==='map')closePanel();else if(k==='j'&&mode==='journal')closePanel();else if(k==='i'&&mode==='inventory')closePanel();else if(k==='k'&&mode==='progression')closePanel();});
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>{keys.clear();attackHeld=false;resetStick();save()});document.addEventListener('visibilitychange',()=>{if(document.hidden){keys.clear();attackHeld=false;resetStick();save()}});window.addEventListener('pagehide',save);
 $('attack').addEventListener('pointerdown',e=>{if(mode==='play'){e.preventDefault();attackHeld=true;$('attack').setPointerCapture(e.pointerId);attack()}});
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])$('attack').addEventListener(ev,()=>{attackHeld=false});
  $('attack').onclick=attack;canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button===0)attack()});
- $('dash').onclick=dash;$('potion').onclick=usePotion;$('potionButton').onclick=usePotion;$('weaponsButton').onclick=showInventory;$('interact').onclick=interact;$('mapButton').onclick=showMap;$('journalButton').onclick=showJournal;$('pauseButton').onclick=pause;
+ $('dash').onclick=dash;$('potion').onclick=usePotion;$('potionButton').onclick=usePotion;$('weaponsButton').onclick=showInventory;$('progressionButton').onclick=()=>showProgression();$('interact').onclick=interact;$('mapButton').onclick=showMap;$('journalButton').onclick=showJournal;$('pauseButton').onclick=pause;
 let returnMode='play';
 function openPanel(title,eyebrow,html,from='play',m='dialog'){returnMode=from;setMode(m);$('panelTitle').textContent=title;$('panelEyebrow').textContent=eyebrow;$('panelContent').innerHTML=html;$('close').focus({preventScroll:true});if(from!=='title')save()}
 function closePanel(){if(mode==='lobby'||mode==='connecting'){leaveMultiplayer();return}setMode(returnMode);document.activeElement?.blur();if(mode==='play')updateNearby()}
 $('close').onclick=closePanel;
 function showMap(){if(mode!=='play')return;openPanel(chapter().name,'EXPLORER’S MAP','<canvas id="bigMap" class="world-map" width="648" height="492" aria-label="Map of the current island"></canvas><div class="map-legend"><span><b>●</b> You</span><span><b>◆</b> Lantern</span><span>◇ Unlit lantern</span><span>✦ Sanctuary</span><span>■ Shop / fortune table</span><span>◈ Discovered crate</span></div><p class="note">Darkened areas are unexplored. Follow the winding roads to each lantern. World seed: '+(state.seed||'Classic')+'.</p>','play','map');drawMap($('bigMap').getContext('2d'),true)}
 function showJournal(){if(mode!=='play')return;openPanel('The field journal','DISCOVERIES', '<p>'+state.lit.length+' of '+relics.length+' lanterns recovered · '+state.found.length+' of '+caches.length+' hidden keepsakes · '+state.kills+' creatures defeated.</p><p>'+chapter().story+'</p>'+state.history.map(h=>'<div class="journal-entry"><div class="journal-icon">✦</div><div><h3>'+CHAPTERS[h.level-1].name+'</h3><p>'+CHAPTERS[h.level-1].victory+'</p></div></div>').join('')+relics.map(r=>'<div class="journal-entry'+(state.lit.includes(r.id)?'':' locked')+'"><div class="journal-icon">'+(state.lit.includes(r.id)?'✦':'◇')+'</div><div><h3>'+r.name+'</h3><p>'+(state.lit.includes(r.id)?r.story:'Unlit · '+r.region)+'</p></div></div>').join('')+'<h3 style="margin-top:22px">Keepsakes</h3>'+caches.map(r=>'<div class="journal-entry'+(state.found.includes(r.id)?'':' locked')+'"><div class="journal-icon">'+(state.found.includes(r.id)?'✧':'·')+'</div><div><h3>'+(state.found.includes(r.id)?r.name:'Unknown keepsake')+'</h3><p>'+(state.found.includes(r.id)?r.story:'Search away from the roads.')+'</p></div></div>').join(''),'play','journal')}
-function pause(){if(mode!=='play')return;if(mp){showParty();return}openPanel('Take a moment','JOURNEY PAUSED','<p>Your discoveries and position are saved automatically on this device.</p><div class="panel-actions"><button id="resume" class="primary">Resume journey <span>→</span></button><button id="help" class="secondary">How to play</button><button id="customizePause" class="secondary">Customize character</button><button id="title" class="secondary">Return to title</button></div>','play','pause');$('resume').onclick=closePanel;$('customizePause').onclick=()=>showCustomization('play');$('help').onclick=()=>{openPanel('How to play','FIELD GUIDE','<p><b>Move:</b> WASD or arrow keys. On touchscreens, use the joystick.</p><p><b>Interact:</b> Press E or tap Interact near a lantern, merchant, fortune table or keepsake.</p><p><b>Map:</b> Press M or use the Map button. Open the journal with J. Awaken every lantern on the current island, challenge its guardian at the sanctuary, and travel to the next chapter.</p><p><b>Combat:</b> Press Space, click the world, or use Attack. Your weapon targets nearby enemies. Walk over dropped coins to collect them. Buy weapons at the camp shop and equip them in your inventory (I).</p><p><b>Health:</b> Return to camp to recover. If you fall, you wake at camp without losing your gear or coins. Press Q to drink a healing potion, Shift to dash through danger. Gain experience to improve health and damage. Loot chests contain supplies and rare weapons.</p><p><b>Fortune table:</b> Optional coin toss with a 50% chance of doubling your stake. It uses only earned game coins.</p>','play','help')};$('title').onclick=()=>{save();$('continue').hidden=!readSave();setMode('title')}}
+function pause(){if(mode!=='play')return;if(mp){showParty();return}openPanel('Take a moment','JOURNEY PAUSED','<p>Your discoveries and position are saved automatically on this device.</p><div class="panel-actions"><button id="resume" class="primary">Resume journey <span>→</span></button><button id="help" class="secondary">How to play</button><button id="customizePause" class="secondary">Customize character</button><button id="title" class="secondary">Return to title</button></div>','play','pause');$('resume').onclick=closePanel;$('customizePause').onclick=()=>showCustomization('play');$('help').onclick=()=>{openPanel('How to play','FIELD GUIDE','<p><b>Move:</b> WASD or arrow keys. On touchscreens, use the joystick.</p><p><b>Interact:</b> Press E or tap Interact near a lantern, merchant, fortune table or keepsake.</p><p><b>Map:</b> Press M or use the Map button. Open the journal with J. Awaken every lantern on the current island, challenge its guardian at the sanctuary, and travel to the next chapter.</p><p><b>Combat:</b> Press Space, click the world, or use Attack. Your weapon targets nearby enemies. Walk over dropped coins to collect them. Buy weapons at the camp shop and equip them in your inventory (I).</p><p><b>Health:</b> Return to camp to recover. If you fall, you wake at camp without losing your gear or coins. Press Q to drink a healing potion, Shift to dash through danger. Gain experience and spend skill points in the progression menu (K). Rare chests contain runes; keep at most three active runes. Carry up to five potions.</p><p><b>Fortune table:</b> Optional coin toss with a 50% chance of doubling your stake. It uses only earned game coins.</p>','play','help')};$('title').onclick=()=>{save();$('continue').hidden=!readSave();setMode('title')}}
 function updateNearby(){nearby=null;let d=Infinity;for(const p of places){if(p.type==='cache'&&state.found.includes(p.id)||p.type==='crate'&&state.opened.includes(p.id)||p.type==='sanctuary'&&state.bossActive)continue;const dd=dist(player,p);if(dd<d&&dd<(p.type==='cache'?47:59)){d=dd;nearby=p}}$('near').hidden=!nearby||mode!=='play';if(nearby){const p=nearby;$('nearText').textContent=p.type==='crate'?'Open '+p.name:p.type==='cache'?'Inspect keepsake':p.type==='relic'?(state.lit.includes(p.id)?'Read '+p.name:'Light '+p.name):p.type==='sanctuary'?(state.bossDefeated?'Visit the passage':'Visit '+sanctuary.name):p.type==='shop'?'Browse weapons':p.type==='fortune'?'Visit fortune table':'Read camp sign';}}
 function interact(){
  if(mode!=='play')return;updateNearby();const p=nearby;if(!p){toast('Move closer to a lantern, merchant or loot chest.');return}
@@ -386,8 +458,8 @@ function render(time){
 function simulate(dt){elapsed+=dt;
  if(mode==='play'||hostActive()||guestActive()){
   let dx=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+joy.x,dy=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0)+joy.y;
-  if(mode!=='play'){dx=dy=0}let n=Math.hypot(dx,dy);if(n>1){dx/=n;dy/=n}let speed=145;if(!guestActive()&&dashTimer>0){dx=Math.cos(dashAngle);dy=Math.sin(dashAngle);n=1;speed=350;dashTimer=Math.max(0,dashTimer-dt)}if(guestActive()){sendInput(dx,dy,mode==='play'&&(attackHeld||keys.has(' ')),dt)}else if(n>.06){let nx=player.x+dx*speed*dt,ny=player.y+dy*speed*dt,oldX=player.x,oldY=player.y;if(isWalkable(nx,player.y))player.x=nx;if(isWalkable(player.x,ny))player.y=ny;player.moving=Math.hypot(player.x-oldX,player.y-oldY)>.01;player.walk+=dt;state.steps+=Math.hypot(player.x-oldX,player.y-oldY);if(Math.abs(dx)>.1)player.dir=dx>0?1:-1;if(attackFlash<=0)aimAngle=Math.atan2(dy,dx);dirty=true;if(reveal())updateHud()}else player.moving=false;
-  if(hostActive())updateRemotePlayers(dt);if(!guestActive())updateCombat(dt);if(hostActive()){sendSnapshots(dt);refreshPartyWeapons()}if(guestActive())smoothActors(dt);
+  if(mode!=='play'){dx=dy=0}let n=Math.hypot(dx,dy);if(n>1){dx/=n;dy/=n}let speed=145*(1+bonus('speed'));if(!guestActive()&&dashTimer>0){dx=Math.cos(dashAngle);dy=Math.sin(dashAngle);n=1;speed=350;dashTimer=Math.max(0,dashTimer-dt)}if(guestActive()){sendInput(dx,dy,mode==='play'&&(attackHeld||keys.has(' ')),dt)}else if(n>.06){let nx=player.x+dx*speed*dt,ny=player.y+dy*speed*dt,oldX=player.x,oldY=player.y;if(isWalkable(nx,player.y))player.x=nx;if(isWalkable(player.x,ny))player.y=ny;player.moving=Math.hypot(player.x-oldX,player.y-oldY)>.01;player.walk+=dt;state.steps+=Math.hypot(player.x-oldX,player.y-oldY);if(Math.abs(dx)>.1)player.dir=dx>0?1:-1;if(attackFlash<=0)aimAngle=Math.atan2(dy,dx);dirty=true;if(reveal())updateHud()}else player.moving=false;
+  if(hostActive())updateRemotePlayers(dt);if(!guestActive())updateCombat(dt);if(hostActive()){sendSnapshots(dt);refreshPartyWeapons();refreshProgression()}if(guestActive())smoothActors(dt);
   const f=1-Math.exp(-dt*8);cam.x+=(player.x-cam.x)*f;cam.y+=(player.y-cam.y)*f;updateNearby();$('region').textContent=regionAt(player.x,player.y);$('mapIsland').textContent=chapter().name.toUpperCase();
   if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('visible')}
   if(guestActive()&&mode==='map'&&$('bigMap'))drawMap($('bigMap').getContext('2d'),true);
@@ -401,9 +473,9 @@ if(typeof setInterval==='function')setInterval(()=>{if(document.hidden&&hostActi
 // Combat, merchants and the game-only currency economy.
 function currentWeapon(){return weapons.find(w=>w.id===state.equipped)||weapons[0]}
 function updateCombatHud(){
- const w=currentWeapon(),hp=Math.ceil(state.hp),rank=playerRank(),key=[hp,maxHp(),state.coins,w.id,rank,state.xp,state.potions,Math.floor(stamina),Math.ceil(poisonTimer),boss?Math.ceil(boss.hp):0,boss&&dist(player,boss)<=420?'near':'far'].join('/');
+ const w=currentWeapon(),hp=Math.ceil(state.hp),rank=playerRank(),key=[hp,maxHp(),state.coins,w.id,rank,state.xp,state.potions,skillPoints(),state.build.pending.length,Math.floor(stamina),Math.ceil(poisonTimer),boss?Math.ceil(boss.hp):0,boss&&dist(player,boss)<=420?'near':'far'].join('/');
  if(key===lastCombatHud)return;lastCombatHud=key;
- $('hpValue').textContent=hp+' / '+maxHp();$('healthBar').style.width=(state.hp/maxHp()*100)+'%';$('heroRank').textContent='LV '+rank;$('xpBar').style.width=(rank>=20?100:clamp((state.xp-45*(rank-1)*(rank-1))/(45*(rank*rank-(rank-1)*(rank-1)))*100,0,100))+'%';$('staminaBar').style.width=stamina+'%';$('potionCount').textContent=state.potions;$('potionButton').disabled=state.potions<=0||state.hp>=maxHp()&&poisonTimer<=0;$('statusEffect').textContent=poisonTimer>0?'POISONED':'';$('bossHud').hidden=!boss||boss.hp<=0||dist(player,boss)>420;if(boss&&boss.hp>0){$('bossName').textContent=chapter().guardian+' · PHASE '+bossPhase(boss);$('bossHealth').style.width=(boss.hp/boss.maxHp*100)+'%';$('bossHP').textContent=Math.ceil(boss.hp)+' / '+boss.maxHp;}
+ $('hpValue').textContent=hp+' / '+maxHp();$('healthBar').style.width=(state.hp/maxHp()*100)+'%';$('heroRank').textContent='LV '+rank;$('xpBar').style.width=(rank>=MAX_RANK?100:clamp((state.xp-45*(rank-1)*(rank-1))/(45*(rank*rank-(rank-1)*(rank-1)))*100,0,100))+'%';$('staminaBar').style.width=stamina+'%';$('potionCount').textContent=state.potions+' / '+MAX_POTIONS;$('progressionBadge').textContent=skillPoints()+state.build.pending.length||'';$('progressionBadge').hidden=!skillPoints()&&!state.build.pending.length;$('potionButton').disabled=state.potions<=0||state.hp>=maxHp()&&poisonTimer<=0;$('statusEffect').textContent=poisonTimer>0?'POISONED':'';$('bossHud').hidden=!boss||boss.hp<=0||dist(player,boss)>420;if(boss&&boss.hp>0){$('bossName').textContent=chapter().guardian+' · LV '+boss.stats.level+' · PHASE '+bossPhase(boss);$('bossHealth').style.width=(boss.hp/boss.maxHp*100)+'%';$('bossHP').textContent=Math.ceil(boss.hp)+' / '+boss.maxHp;}
  $('coins').textContent=state.coins.toLocaleString('en-US');$('weaponName').textContent=w.name;$('weaponIcon').textContent=w.icon;
 }
 function makeEnemies(){
@@ -432,14 +504,14 @@ function moveEnemy(e,dx,dy,amount){
  return false;
 }
 function resetEnemy(e){
- e.x=e.homeX;e.y=e.homeY;e.hp=e.maxHp;e.respawn=0;e.windup=0;e.cooldown=.5;e.flash=0;e.active=false;e.move=0;
+ if(e.kind!=='boss')rescaleEnemy(e);e.x=e.homeX;e.y=e.homeY;e.hp=e.maxHp;e.respawn=0;e.windup=0;e.cooldown=.5;e.flash=0;e.active=false;e.move=0;
 }
 function floatText(x,y,text,color='#ffdf99'){effects.push({kind:'text',x,y,text,color,life:.85,max:.85})}
 function hitEnemy(e,damage,angle){
  if(e.hp<=0||e.kind==='boss'&&allActors().every(a=>dist(a,sanctuary)>340))return;
  e.hp=Math.max(0,e.hp-damage);e.flash=.20;e.active=true;floatText(e.x,e.y-35,'−'+damage,'#fff0c8');
  if(e.hp===0){
-  e.respawn=28;e.windup=0;state.kills++;const amount=e.stats.reward;gainXP(e.stats.xp);
+  e.respawn=28;e.windup=0;state.kills++;const amount=e.stats.reward,xp=enemyXP(e);gainXP(xp);floatText(e.x,e.y-52,'+'+xp+' XP','#b7d9ec');
   if(e.kind==='boss'){state.coins+=amount;completeBoss();return}state.drops.push({x:e.x,y:e.y,amount});effects.push({kind:'burst',x:e.x,y:e.y-10,life:.52,max:.52,color:e.stats.color});
   save();
  }else if(Number.isFinite(angle)&&e.kind!=='stone'&&e.kind!=='sentinel'&&e.kind!=='boss'){
@@ -448,9 +520,9 @@ function hitEnemy(e,damage,angle){
 }
 function damagePlayer(amount){
  if((mode!=='play'&&!hostActive())||hurtCooldown>0||dashTimer>0||safeAt(player.x,player.y))return;
- state.hp=Math.max(0,state.hp-amount);hurtCooldown=.7;dirty=true;floatText(player.x,player.y-36,'−'+amount,'#ffa69a');
+ amount=damageTaken(amount);state.hp=Math.max(0,state.hp-amount);hurtCooldown=.7;dirty=true;floatText(player.x,player.y-36,'−'+amount,'#ffa69a');
  if(state.hp===0){
-  state.deaths++;state.hp=maxHp();state.potions=Math.max(state.potions,1);poisonTimer=0;stamina=100;dashTimer=0;player.x=camp.x;player.y=camp.y+64;player.moving=false;cam.x=player.x;cam.y=player.y;
+  state.deaths++;state.hp=maxHp();setPotions(null,Math.max(state.potions,1));poisonTimer=0;stamina=100;dashTimer=0;player.x=camp.x;player.y=camp.y+64;player.moving=false;cam.x=player.x;cam.y=player.y;
   keys.clear();attackHeld=false;resetStick();if(!hostActive()){projectiles.length=0;effects.length=0;}
   for(const e of enemies)if(!hostActive()&&e.hp>0){resetEnemy(e);if(e.kind==='boss'){e.phase=1;e.pattern=0;e.retreat=true}}
   hurtCooldown=1.5;attackCooldown=.3;reveal();updateHud();save();
@@ -462,7 +534,7 @@ function attack(){
  const w=currentWeapon(),damage=damageValue(w);let target=null,d=Infinity;
  for(const e of enemies){if(e.hp<=0)continue;const dd=dist(player,e);if(dd<d&&dd<=w.range+(e.kind==='boss'?24:w.kind==='bow'?0:5)){d=dd;target=e}}
  if(target)aimAngle=Math.atan2(target.y-player.y,target.x-player.x);
- player.dir=Math.cos(aimAngle)>=0?1:-1;attackCooldown=w.cooldown;attackFlash=.23;
+ player.dir=Math.cos(aimAngle)>=0?1:-1;attackCooldown=attackTime(w);attackFlash=.23;
  if(w.kind==='bow'){
   const vx=Math.cos(aimAngle)*440,vy=Math.sin(aimAngle)*440;
   projectiles.push({x:player.x+Math.cos(aimAngle)*13,y:player.y+Math.sin(aimAngle)*13,vx,vy,life:w.range/440,kind:'arrow',damage,color:w.color,pierced:new Set()});
@@ -477,11 +549,12 @@ function attack(){
 }
 function updateCombat(dt){
  attackCooldown=Math.max(0,attackCooldown-dt);attackFlash=Math.max(0,attackFlash-dt);hurtCooldown=Math.max(0,hurtCooldown-dt);
- const safe=safeAt(player.x,player.y);stamina=Math.min(100,stamina+28*dt);
+ const safe=safeAt(player.x,player.y);stamina=Math.min(100,stamina+28*(1+bonus('stamina'))*dt);
  if(poisonTimer>0){poisonTimer=Math.max(0,poisonTimer-dt);poisonTick-=dt;if(poisonTick<=0){poisonTick=1;damagePlayer(4)}}
  if(safe){poisonTimer=0;if(state.hp<maxHp()){state.hp=Math.min(maxHp(),state.hp+24*dt);dirty=true}}
  if(mode==='play'&&(attackHeld||keys.has(' ')))attack();if(mode!=='play'&&!hostActive())return;
  for(const e of enemies){
+  if(e.kind!=='boss'&&e.hp===e.maxHp&&!e.active&&e.stats.level!==enemyLevel(e)&&allActors().every(a=>dist(a,e)>200))rescaleEnemy(e);
   const k=e.stats;
   if(e.kind==='boss'){if(e.hp>0)updateBoss(e,dt);continue}
   if(e.hp<=0){e.respawn-=dt;if(e.respawn<=0&&allActors().every(a=>Math.hypot(a.x-e.homeX,a.y-e.homeY)>200))resetEnemy(e);continue}
@@ -527,7 +600,7 @@ function moneyBanner(label='Your coins'){return '<div class="money-banner"><span
 function weaponRow(w,shopMode){
  const owned=state.owned.includes(w.id),equipped=state.equipped===w.id,disabled=equipped||!owned&&(!shopMode||w.loot||worldStage<(w.stage||1)||state.coins<w.cost);
  const label=equipped?'Equipped':owned?'Equip':shopMode?(w.loot?'Loot chest':worldStage<(w.stage||1)?'Chapter '+w.stage:'◈ '+w.cost):'Not owned';
- return '<div class="weapon-row"><div class="weapon-glyph" style="color:'+w.color+'">'+w.icon+'</div><div class="weapon-detail"><h3>'+w.name+'</h3><p>'+w.desc+'</p><div class="weapon-stats"><span>'+damageValue(w)+' DMG</span><span>'+w.range+' RANGE</span><span>'+w.cooldown.toFixed(2)+'s</span></div></div><button class="weapon-action'+(owned?' owned':'')+'" id="weapon-'+w.id+'"'+(disabled?' disabled':'')+'>'+label+'</button></div>';
+ return '<div class="weapon-row"><div class="weapon-glyph" style="color:'+w.color+'">'+w.icon+'</div><div class="weapon-detail"><h3>'+w.name+'</h3><p>'+w.desc+'</p><div class="weapon-stats"><span>'+damageValue(w)+' DMG</span><span>'+w.range+' RANGE</span><span>'+attackTime(w).toFixed(2)+'s</span></div></div><button class="weapon-action'+(owned?' owned':'')+'" id="weapon-'+w.id+'"'+(disabled?' disabled':'')+'>'+label+'</button></div>';
 }
 function buyOrEquip(id){
  if(guestActive()){sendAction('equip',id);return false}const w=weapons.find(a=>a.id===id);if(!w)return false;
@@ -539,8 +612,8 @@ function buyOrEquip(id){
 }
 function renderWeapons(shopMode){
  const list=shopMode?weapons:weapons.filter(w=>state.owned.includes(w.id));
- $('panelContent').innerHTML=moneyBanner()+ '<p class="note">'+(shopMode?'Defeat creatures and collect their dropped coins. Purchased weapons are yours permanently.':'Choose any of your owned weapons. More weapons are available at the camp shop.')+'</p>'+ (shopMode?'<div class="supply-row"><div><h3>Healing potion</h3><p>Restore 55% of max health · '+state.potions+' owned</p></div><button class="weapon-action" id="buyPotion"'+(state.coins<12||state.potions>=99?' disabled':'')+'>◈ 12</button></div>':'')+list.map(w=>weaponRow(w,shopMode)).join('');
- if(shopMode)$('buyPotion').onclick=()=>{if(guestActive()){sendAction('buyPotion');return}if(state.coins>=12&&state.potions<99){state.coins-=12;state.potions++;save();updateCombatHud();renderWeapons(true)}};
+ $('panelContent').innerHTML=moneyBanner()+ '<p class="note">'+(shopMode?'Defeat creatures and collect their dropped coins. Purchased weapons are yours permanently.':'Choose any of your owned weapons. More weapons are available at the camp shop.')+'</p>'+ (shopMode?'<div class="supply-row"><div><h3>Healing potion</h3><p>Restore '+Math.round(healFraction()*100)+'% of max health · '+state.potions+' / '+MAX_POTIONS+' carried</p></div><button class="weapon-action" id="buyPotion"'+(state.coins<POTION_PRICE||state.potions>=MAX_POTIONS?' disabled':'')+'>◈ '+POTION_PRICE+'</button></div>':'')+list.map(w=>weaponRow(w,shopMode)).join('');
+ if(shopMode)$('buyPotion').onclick=()=>{if(guestActive()){sendAction('buyPotion');return}if(state.coins>=POTION_PRICE&&state.potions<MAX_POTIONS){state.coins-=POTION_PRICE;addPotions(null,1);save();updateCombatHud();renderWeapons(true)}};
  for(const w of list)$('weapon-'+w.id).onclick=()=>{if(buyOrEquip(w.id))renderWeapons(shopMode)};
 }
 function showShop(){
@@ -549,6 +622,48 @@ function showShop(){
 function showInventory(){
  if(mode!=='play')return;openPanel('Your arsenal','INVENTORY','', 'play','inventory');renderWeapons(false)
 }
+// Character progression is individual, even when the journey's XP is shared.
+let progressTab='skills',progressionKey='';
+function showProgression(tab){
+ if(mode!=='play')return;
+ progressTab=tab||(state.build.pending.length?'runes':'skills');
+ openPanel('Your wayfarer','CHARACTER PROGRESSION','', 'play','progression');renderProgression()
+}
+function runBuildAction(action,value){
+ if(guestActive()){sendAction(action,value);return}
+ if(changeBuild(null,action,value))renderProgression()
+}
+function renderProgression(){
+ const b=state.build,points=skillPoints(),rank=playerRank(),offer=runeById(b.pending[0]);
+ progressionKey=JSON.stringify([rank,b]);
+ const stats='<div class="progression-summary"><div><strong>'+rank+' / '+MAX_RANK+'</strong><span>Player level</span></div><div><strong>'+points+'</strong><span>Skill points</span></div><div><strong>'+b.runes.length+' / '+RUNE_LIMIT+'</strong><span>Active runes</span></div></div>';
+ const tabs='<div class="progression-tabs"><button id="skillTab" class="'+(progressTab==='skills'?'selected':'')+'" aria-pressed="'+(progressTab==='skills')+'">Skill tree</button><button id="runeTab" class="'+(progressTab==='runes'?'selected':'')+'" aria-pressed="'+(progressTab==='runes')+'">Runes'+(b.pending.length?' · '+b.pending.length+' new':'')+'</button></div>';
+ let contents='';
+ if(progressTab==='skills'){
+  contents='<p class="note">Earn one skill point each time you level up. Spend two points on a skill to unlock the next skill in its branch.</p><div class="skill-tree">'+SKILL_BRANCHES.map(branch=>'<section class="skill-branch" style="--branch:'+branch.color+'"><h3><span>'+branch.icon+'</span> '+branch.name+'</h3>'+branch.nodes.map((n,i)=>{
+   const count=b.skills[n.id]||0,locked=i>0&&(b.skills[branch.nodes[i-1].id]||0)<2;
+   return '<div class="skill-node'+(locked?' locked':'')+'"><div class="skill-node-top"><h4>'+n.name+'</h4><span>'+count+'/'+n.max+'</span></div><p>'+n.desc+'</p><div class="skill-pips" aria-hidden="true">'+Array.from({length:n.max},(_,j)=>'<i'+(j<count?' class="filled"':'')+'></i>').join('')+'</div><button id="skill-'+n.id+'" class="weapon-action"'+(!skillAvailable(b,n.id)?' disabled':'')+'>'+(count===n.max?'Maxed':locked?'Locked':points?'Upgrade · 1 pt':'No points')+'</button></div>'
+  }).join('')+'</section>').join('')+'</div>';
+ }else{
+  contents='<p class="note">Find runes inside ancient and rare loot chests. Equipped runes grant permanent buffs until you sacrifice them. You may carry only three active runes.</p><div class="rune-slots">'+Array.from({length:RUNE_LIMIT},(_,i)=>{const q=runeById(b.runes[i]);return q?'<div class="rune-slot" style="--rune:'+q.color+'"><span>'+q.icon+'</span><h4>'+q.name+'</h4><p>'+q.desc+'</p></div>':'<div class="rune-slot empty"><span>◇</span><h4>Empty slot</h4></div>'}).join('')+'</div>';
+  if(offer){
+   contents+='<section class="rune-discovery" style="--rune:'+offer.color+'"><div class="rune-discovery-head"><span>'+offer.icon+'</span><div><div class="eyebrow">NEW RUNE · '+b.pending.length+' TO REVIEW</div><h3>'+offer.name+'</h3><p>'+offer.desc+'</p></div></div>';
+   if(b.runes.length<RUNE_LIMIT)contents+='<button id="acceptRune" class="primary">Equip rune <span>→</span></button>';
+   else contents+='<p>All three slots are filled. Choose a rune to sacrifice permanently:</p><div class="rune-replacements">'+b.runes.map(id=>{const q=runeById(id);return '<button id="replace-'+id+'" class="secondary"><span>Replace '+q.name+'</span><small>Lose '+q.desc.toLowerCase()+'</small></button>'}).join('')+'</div>';
+   contents+='<button id="declineRune" class="secondary">Decline rune</button><p class="note">Closing this menu keeps the discovery pending. Replacing or declining a rune is permanent.</p></section>';
+  }else contents+='<p class="note">No new discoveries to review. Explore the islands for rare loot chests.</p>';
+ }
+ const cap=ENEMY_CAPS[worldStage-1];
+ $('panelContent').innerHTML=stats+tabs+contents+'<p class="progression-foot">'+(rank>=MAX_RANK?'Maximum player level reached.':(state.xp-45*(rank-1)**2)+' / '+(45*(rank*rank-(rank-1)**2))+' XP to next level.')+'<br>Island enemy cap: level '+cap+' · '+(rank>cap?'Enemy XP is heavily reduced here.':'Enemies spawn near your level.')+'</p>';
+ $('skillTab').onclick=()=>{progressTab='skills';renderProgression()};$('runeTab').onclick=()=>{progressTab='runes';renderProgression()};
+ if(progressTab==='skills')for(const branch of SKILL_BRANCHES)for(const n of branch.nodes)$('skill-'+n.id).onclick=()=>runBuildAction('skill',n.id);
+ if(progressTab==='runes'&&offer){
+  if(b.runes.length<RUNE_LIMIT)$('acceptRune').onclick=()=>runBuildAction('rune',{id:offer.id});
+  else for(const id of b.runes)$('replace-'+id).onclick=()=>runBuildAction('rune',{id:offer.id,replace:id});
+  $('declineRune').onclick=()=>runBuildAction('rune',{id:offer.id,decline:true})
+ }
+}
+function refreshProgression(){if(mode==='progression'&&progressionKey!==JSON.stringify([playerRank(),state.build]))renderProgression()}
 let selectedStake=5,fortuneResult='',fortuneOutcome='';
 const stakes=[1,5,10,25,50,100];
 function showFortune(){
@@ -604,7 +719,7 @@ function drawEnemy(e,time){
   poly(c,[[x-11,y-35],[x-2,y-40],[x+9,y-35],[x+15,y-26],[x-17,y-26]],'#b2b4a0');rect(c,x-12,y-27,24,8,'#59645e');rect(c,x-7,y-25,4,3,'#f0c58d');rect(c,x+3,y-25,4,3,'#f0c58d');
   rect(c,x-20,y-20,7,14,'#93998a');rect(c,x+13,y-20,7,14,'#93998a');poly(c,[[x,y-17],[x+5,y-12],[x,y-7],[x-5,y-12]],'#e3aa75');
  }
- if(e.active||e.hp<k.hp){const ww=e.kind==='stone'?39:31,yy=y-(e.kind==='stone'?48:e.kind==='wraith'?44:38);rect(c,x-ww/2,yy,ww,4,'#182729');rect(c,x-ww/2+1,yy+1,Math.max(0,(ww-2)*e.hp/k.hp),2,k.color);c.font='9px system-ui';c.textAlign='center';c.fillStyle='#f0e2bc';c.fillText(k.name+' · Lv '+k.level,x,yy-5);if(alert){c.font='bold 12px system-ui';c.fillStyle='#ffdfac';c.fillText('!',x,yy-17)}}
+ if(e.active||e.hp<k.hp||dist(player,e)<270){const ww=e.kind==='stone'?39:31,yy=y-(e.kind==='stone'?48:e.kind==='wraith'?44:38);rect(c,x-ww/2,yy,ww,4,'#182729');rect(c,x-ww/2+1,yy+1,Math.max(0,(ww-2)*e.hp/k.hp),2,k.color);c.font='9px system-ui';c.textAlign='center';c.fillStyle='#f0e2bc';c.fillText(k.name+' · Lv '+k.level,x,yy-5);if(alert){c.font='bold 12px system-ui';c.fillStyle='#ffdfac';c.fillText('!',x,yy-17)}}
 }
 function drawCombatEffects(time){
  for(const p of projectiles){if(p.kind==='orb'){glow(p.x,p.y-12,17,p.color+'70');circle(c,p.x,p.y-12,5,p.color);circle(c,p.x,p.y-12,2,'#fff2fd')}else{const a=Math.atan2(p.vy,p.vx);line(c,[{x:p.x-Math.cos(a)*15,y:p.y-9-Math.sin(a)*15},{x:p.x,y:p.y-9}],p.color,2);circle(c,p.x,p.y-9,2,'#f8e7c2')}}
@@ -632,33 +747,38 @@ function worldPalette(region){
  ];
  const index=Object.keys(palettes).indexOf(region);return alt[index%3]||base;
 }
-function enemyStats(kind,at){
- const base=enemyKinds[kind],distance=dist(at,camp),tier=distance>720?1:0;
- const level=1+(worldStage-1)*3+tier+(kind==='stone'||kind==='sentinel'?1:0),scale=1+(worldStage-1)*.52+tier*.16;
- return {...base,level,hp:Math.round(base.hp*scale),damage:Math.round(base.damage*(1+(worldStage-1)*.28+tier*.10)),speed:base.speed*(1+(worldStage-1)*.06),reward:Math.round(base.reward*(1+(worldStage-1)*.58+tier*.15)),xp:Math.round(base.reward*1.7*scale)};
+function enemyLevel(at){
+ const top=Math.min(playerRank(),ENEMY_CAPS[worldStage-1]);
+ const x=at.homeX??at.x,y=at.homeY??at.y;
+ return Math.max(1,top-(rand(x/TILE,y/TILE,123)<.4?1:0))
 }
+function enemyStats(kind,at,level=enemyLevel(at)){
+ const base=enemyKinds[kind],l=clamp(Math.floor(level),1,ENEMY_CAPS[worldStage-1]),scale=1+(l-1)*.12;
+ return {...base,level:l,hp:Math.round(base.hp*scale),damage:Math.round(base.damage*(1+(l-1)*.085)),speed:base.speed*(1+Math.min(.22,(l-1)*.012)),reward:Math.round(base.reward*(1+(l-1)*.035)),xp:Math.round((4+4*l+.45*l*l)*clamp(.65+base.reward/45,.8,1.2))};
+}
+function rescaleEnemy(e){const k=enemyStats(e.kind,e);e.stats=k;e.maxHp=k.hp;e.hp=k.hp}
 function dash(){
- if(guestActive()){if(mode==='play')sendAction('dash');return false}if(mode!=='play'||stamina<35||dashTimer>0)return false;
+ if(guestActive()){if(mode==='play')sendAction('dash');return false}if(mode!=='play'||stamina<dashCost()||dashTimer>0)return false;
  const dx=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+joy.x,dy=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0)+joy.y;
- dashAngle=Math.hypot(dx,dy)>.1?Math.atan2(dy,dx):aimAngle;stamina-=35;dashTimer=.24;
+ dashAngle=Math.hypot(dx,dy)>.1?Math.atan2(dy,dx):aimAngle;stamina-=dashCost();dashTimer=.24;
  effects.push({kind:'burst',x:player.x,y:player.y-8,life:.25,max:.25,color:'#cce3ea'});updateCombatHud();return true
 }
 function usePotion(){
  if(guestActive()){if(mode==='play')sendAction('potion');return false}if(mode!=='play'||state.potions<=0)return false;
  if(state.hp>=maxHp()&&poisonTimer<=0){toast('Your health is already full.');return false}
- state.potions--;const healed=Math.min(maxHp()-state.hp,Math.ceil(maxHp()*.55));state.hp+=healed;poisonTimer=0;poisonTick=0;
+ addPotions(null,-1);const healed=Math.min(maxHp()-state.hp,Math.ceil(maxHp()*healFraction()));state.hp+=healed;poisonTimer=0;poisonTick=0;
  floatText(player.x,player.y-34,'+'+Math.ceil(healed)+' HP','#ace9b5');updateCombatHud();save();toast('Healing potion used.');return true
 }
 function openCrate(p){
  if(mode!=='play'||p.type!=='crate'||state.opened.includes(p.id))return false;
  // Every generated chest has a deterministic reward and may be collected exactly once.
- state.opened.push(p.id);state.totalCrates++;state.coins+=p.coins;state.potions=Math.min(99,state.potions+p.potions);gainXP(18*worldStage);
+ state.opened.push(p.id);state.totalCrates++;state.coins+=p.coins;const potionLoot=addPotions(null,p.potions),runeFound=discoverRune(p.rune);gainXP(18*worldStage);
  const weapon=p.weapon?weapons.find(w=>w.id===p.weapon):null,unlocked=weapon&&!state.owned.includes(weapon.id);
  if(unlocked)state.owned.push(weapon.id);
  updateCombatHud();save();
- const rewards='<div class="loot-rewards"><div><span>◈</span><strong>+'+p.coins+'</strong><small>COINS</small></div><div><span>✚</span><strong>+'+p.potions+'</strong><small>POTIONS</small></div>'+(unlocked?'<div><span>'+weapon.icon+'</span><strong>'+weapon.name+'</strong><small>NEW WEAPON</small></div>':'')+'</div>';
- openPanel(p.name,p.rarity.toUpperCase()+' LOOT','<div class="lore-symbol loot-icon '+p.rarity+'">◆</div>'+rewards+'<div class="panel-actions">'+(unlocked?'<button class="primary" id="equipLoot">Equip '+weapon.name+' <span>→</span></button>':'')+'<button class="'+(unlocked?'secondary':'primary')+'" id="closeLoot">Keep exploring <span>→</span></button></div>');
- if(unlocked)$('equipLoot').onclick=()=>{buyOrEquip(weapon.id);closePanel()};$('closeLoot').onclick=closePanel;return true
+ const rewards='<div class="loot-rewards"><div><span>◈</span><strong>+'+p.coins+'</strong><small>COINS</small></div><div><span>✚</span><strong>+'+potionLoot+'</strong><small>POTIONS · '+state.potions+'/'+MAX_POTIONS+'</small></div>'+(unlocked?'<div><span>'+weapon.icon+'</span><strong>'+weapon.name+'</strong><small>NEW WEAPON</small></div>':'')+(runeFound?'<div><span>'+runeById(p.rune).icon+'</span><strong>'+runeById(p.rune).name+'</strong><small>RUNE DISCOVERED</small></div>':'')+'</div>';
+ openPanel(p.name,p.rarity.toUpperCase()+' LOOT','<div class="lore-symbol loot-icon '+p.rarity+'">◆</div>'+rewards+'<div class="panel-actions">'+(unlocked?'<button class="primary" id="equipLoot">Equip '+weapon.name+' <span>→</span></button>':'')+(runeFound?'<button class="secondary" id="reviewRune">Review discovered rune</button>':'')+'<button class="'+(unlocked||runeFound?'secondary':'primary')+'" id="closeLoot">Keep exploring <span>→</span></button></div>');
+ if(runeFound)$('reviewRune').onclick=()=>{closePanel();showProgression('runes')};if(unlocked)$('equipLoot').onclick=()=>{buyOrEquip(weapon.id);closePanel()};$('closeLoot').onclick=closePanel;return true
 }
 function drawCrate(p,time){
  const x=p.x,y=p.y,open=state.opened.includes(p.id),color=p.rarity==='epic'?'#d8a8ec':p.rarity==='rare'?'#87c6db':'#e0bc73';
@@ -669,14 +789,14 @@ function bossPhase(e){const ratio=e.hp/e.maxHp;return ratio>.67?1:ratio>.33?2:3}
 function fireOrb(e,angle,damage,color,poison=false,speed=170){projectiles.push({x:e.x+Math.cos(angle)*18,y:e.y+Math.sin(angle)*18,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:1.75,kind:'orb',damage,color,poison,source:e.kind})}
 function spawnBoss(){
  if(boss&&boss.hp>0)return boss;
- const ch=chapter(),k={...enemyKinds.boss,name:ch.guardian,hp:ch.bossHp,damage:ch.bossDamage,color:ch.bossColor,reward:80*worldStage,xp:150*worldStage,level:worldStage*3+2};
+ const ch=chapter(),k={...enemyKinds.boss,name:ch.guardian,hp:ch.bossHp,damage:ch.bossDamage,color:ch.bossColor,reward:80*worldStage,xp:150*worldStage,level:ENEMY_CAPS[worldStage-1]};
  const x=sanctuary.x,y=sanctuary.y-45;
  boss={x,y,homeX:x,homeY:y,type:'enemy',kind:'boss',stats:k,hp:k.hp,maxHp:k.hp,respawn:0,windup:0,cooldown:1.1,flash:0,dir:1,active:true,seed:0,move:0,pattern:0,targetX:x,targetY:y,phase:1,retreat:false};
  enemies.push(boss);return boss
 }
 function activateBoss(){
  if(state.lit.length!==relics.length||state.bossDefeated)return false;
- state.bossActive=true;spawnBoss();state.hp=Math.min(maxHp(),state.hp+Math.ceil(maxHp()*.3));state.potions=Math.max(state.potions,2);
+ state.bossActive=true;spawnBoss();state.hp=Math.min(maxHp(),state.hp+Math.ceil(maxHp()*.3));setPotions(null,Math.max(state.potions,2));if(hostActive())for(const a of mp.members.values())setPotions(a,Math.max(a.potions,2));
  updateHud();save();toast(chapter().guardian+' has awakened!');return true
 }
 function updateBoss(e,dt){
@@ -710,7 +830,7 @@ function updateBoss(e,dt){
 }
 function completeBoss(){
  if(state.bossDefeated)return;
- state.bossDefeated=true;state.bossActive=false;if(hostActive())for(const a of mp.members.values()){a.hp=maxHp();a.poison=0}projectiles=projectiles.filter(p=>p.source!=='boss');state.hp=maxHp();state.potions=Math.min(99,state.potions+2);
+ state.bossDefeated=true;state.bossActive=false;if(hostActive())for(const a of mp.members.values()){a.hp=maxHp(a);a.poison=0;addPotions(a,2)}projectiles=projectiles.filter(p=>p.source!=='boss');state.hp=maxHp();addPotions(null,2);
  if(!state.history.some(h=>h.level===worldStage))state.history.push({level:worldStage,lit:[...state.lit],found:[...state.found],crates:state.opened.length,explored:percent()});
  if(worldStage===CHAPTERS.length)state.win=true;updateHud();save();if(state.win)showVictory();else showPassage();
 }
@@ -721,11 +841,11 @@ function showPassage(){
 }
 function nextChapter(){
  if(guestActive()){toast('The host leads the party to the next island.');return false}if(!state.bossDefeated||worldStage>=CHAPTERS.length)return false;
- const next={...state,level:worldStage+1,x:camp.x,y:camp.y+64,lit:[],found:[],opened:[],fog:Array(FW*FH).fill(0),win:false,bossActive:false,bossDefeated:false,drops:[],coins:state.coins+state.drops.reduce((sum,d)=>sum+d.amount,0),hp:maxHp(),potions:Math.min(99,state.potions+2)};
+ const next={...state,level:worldStage+1,x:camp.x,y:camp.y+64,lit:[],found:[],opened:[],fog:Array(FW*FH).fill(0),win:false,bossActive:false,bossDefeated:false,drops:[],coins:state.coins+state.drops.reduce((sum,d)=>sum+d.amount,0),hp:maxHp(),potions:Math.min(MAX_POTIONS,state.potions+2)};
  load(next);if(hostActive())resetPartyForWorld();setMode('play');save();showChapterIntro();return true
 }
 function showChapterIntro(){
- openPanel(chapter().name,chapter().subtitle,'<div class="lore-symbol">✦</div><p>'+chapter().story+'</p><p>Recover the '+relics.length+' lanterns, explore the island, and face '+chapter().guardian+'.</p><div class="panel-actions"><button class="primary" id="beginChapter">Begin chapter <span>→</span></button></div>');$('beginChapter').onclick=closePanel;
+ openPanel(chapter().name,chapter().subtitle,'<div class="lore-symbol">✦</div><p>'+chapter().story+'</p><p>Recover the '+relics.length+' lanterns, explore the island, and face '+chapter().guardian+'.</p><p class="note">Enemies scale to your character level, up to level '+ENEMY_CAPS[worldStage-1]+'.</p><div class="panel-actions"><button class="primary" id="beginChapter">Begin chapter <span>→</span></button></div>');$('beginChapter').onclick=closePanel;
 }
 function showVictory(){
  if(!state.win)return;
@@ -745,7 +865,7 @@ function drawAdvancedEnemy(e,time){
  drawEnemyLabel(e,x,y-43,40);
 }
 function drawEnemyLabel(e,x,y,w){
- if(!e.active&&e.hp===e.maxHp)return;rect(c,x-w/2,y,w,4,'#182729');rect(c,x-w/2+1,y+1,Math.max(0,(w-2)*e.hp/e.maxHp),2,e.stats.color);c.font='9px system-ui';c.fillStyle='#f0e2bc';c.textAlign='center';c.fillText(e.stats.name+' · Lv '+e.stats.level,x,y-5);if(e.windup>0){c.font='bold 12px system-ui';c.fillStyle='#ffdfac';c.fillText('!',x,y-17)}
+ if(!e.active&&e.hp===e.maxHp&&dist(player,e)>=270)return;rect(c,x-w/2,y,w,4,'#182729');rect(c,x-w/2+1,y+1,Math.max(0,(w-2)*e.hp/e.maxHp),2,e.stats.color);c.font='9px system-ui';c.fillStyle='#f0e2bc';c.textAlign='center';c.fillText(e.stats.name+' · Lv '+e.stats.level,x,y-5);if(e.windup>0){c.font='bold 12px system-ui';c.fillStyle='#ffdfac';c.fillText('!',x,y-17)}
 }
 function drawBoss(e,time){
  const x=e.x,y=e.y,k=e.stats,col=e.flash>0?'#fff5dc':k.color,phase=bossPhase(e);
@@ -778,7 +898,7 @@ $('multiplayer').onclick=()=>showMultiplayer();
 $('partyButton').onclick=()=>{if(mode==='play')showParty()};
 
 function showMultiplayer(prefill='',message=''){
- openPanel('Adventure together','MULTIPLAYER','<p>Explore the same randomized world with up to 4 players. The host keeps the session open; each player controls their own wayfarer.</p><div class="panel-actions"><button id="createLobby" class="primary">Create lobby <span>→</span></button></div><div class="lobby-fields"><label for="lobbyCode">Invite code<input id="lobbyCode" maxlength="14" placeholder="Enter lobby code" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button id="joinLobby" class="secondary">Join lobby <span>→</span></button></div><div class="connection-status" id="connectionStatus" role="status"></div><p class="note">Online sessions use a real-time server and are separate from single-player saves. A shared party wallet, weapons, loot and XP make progress cooperative; health and equipped weapons are individual.</p>','title','multiplayer');
+ openPanel('Adventure together','MULTIPLAYER','<p>Explore the same randomized world with up to 4 players. The host keeps the session open; each player controls their own wayfarer.</p><div class="panel-actions"><button id="createLobby" class="primary">Create lobby <span>→</span></button></div><div class="lobby-fields"><label for="lobbyCode">Invite code<input id="lobbyCode" maxlength="14" placeholder="Enter lobby code" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button id="joinLobby" class="secondary">Join lobby <span>→</span></button></div><div class="connection-status" id="connectionStatus" role="status"></div><p class="note">Online sessions use a real-time server and are separate from single-player saves. The party shares coins, weapons and XP. Health, potions, skill builds and runes are personal.</p>','title','multiplayer');
  $('lobbyCode').value=prefill;$('connectionStatus').textContent=message;
  $('createLobby').onclick=()=>connectLobby(true,'');
  function join(){const code=window.LanternNet?.normalize($('lobbyCode').value);if(!window.LanternNet?.valid(code)){$('connectionStatus').textContent='Enter the 10-character lobby code.';return}connectLobby(false,code)}
@@ -794,7 +914,7 @@ function connectLobby(host,room){
  const current=()=>mp===session;
  const hooks={
   ready:()=>{if(!current())return;session.ready=true;session.room=session.net.room;showLobby()},
-  connected:(id,kind)=>{if(!current())return;if(!host){session.transport=kind;session.hostId=id;session.net.send(id,{type:'hello',character});session.welcomeTimer=setTimeout(()=>{if(current()&&!session.self)leaveMultiplayer('The host did not accept the connection. Please try again.')},14000)}},
+  connected:(id,kind)=>{if(!current())return;if(!host){session.transport=kind;session.hostId=id;session.net.send(id,{type:'hello',character,version:PROTOCOL});session.welcomeTimer=setTimeout(()=>{if(current()&&!session.self)leaveMultiplayer('The host did not accept the connection. Please try again.')},14000)}},
   disconnected:id=>{if(!current())return;session.members.delete(id);updateRoster();if(session.started)onlineNotice('A party member left the journey.')},
   error:message=>{if(current())leaveMultiplayer(message)},
   warning:message=>{if(current()){session.status=message;if(mode==='lobby'||mode==='connecting')$('connectionStatus').textContent=message;else toast(message)}},
@@ -819,7 +939,7 @@ function showLobby(){
  openPanel('Expedition lobby','MULTIPLAYER','<div class="room-code"><strong>'+escapeHtml(mp.room)+'</strong><button id="copyRoom">Copy code</button></div><p class="connection-status" id="connectionStatus" role="status">'+(mp.host?'Share this code with your friends.':'Connected to the multiplayer server. Waiting for the host to start.')+'</p><div class="eyebrow" id="lobbyCount"></div><div class="party-list" id="partyList"></div><div class="panel-actions">'+(mp.host?'<button class="primary" id="launchParty">Start adventure <span>→</span></button>':'')+'<button class="secondary" id="leaveLobby">Leave lobby</button></div>','title','lobby');
  $('copyRoom').onclick=async()=>{try{await navigator.clipboard.writeText(mp.room);$('connectionStatus').textContent='Invite code copied.'}catch{$('connectionStatus').textContent='Copy the displayed code and send it to your friends.'}};
  $('leaveLobby').onclick=()=>leaveMultiplayer();
- if(mp.host)$('launchParty').onclick=()=>{mp.started=true;start(newState());resetPartyForWorld();updatePartyHud();sendSnapshots(1)};
+ if(mp.host)$('launchParty').onclick=()=>{mp.started=true;start(newState());for(const a of mp.members.values()){a.build=newBuild();a.potions=3}resetPartyForWorld(false);updatePartyHud();sendSnapshots(1)};
  updateRoster();
 }
 function showParty(){
@@ -831,26 +951,26 @@ function showParty(){
 }
 function partySpawn(index){const points=[[24,64],[-24,64],[0,88],[30,88],[-30,88]];for(let i=0;i<points.length;i++){const [x,y]=points[(index+i)%points.length];if(isWalkable(camp.x+x,camp.y+y))return {x:camp.x+x,y:camp.y+y}}return {x:camp.x,y:camp.y+64}}
 function createActor(id,appearance){
- return {id,character:cleanCharacter(appearance),...partySpawn(mp?.members.size||0),dir:1,walk:0,moving:false,hp:maxHp(),equipped:'blade',stamina:100,hurt:0,poison:0,poisonTick:0,cd:0,dash:0,dashAngle:0,aim:0,input:{x:0,y:0,attack:false},lastInput:Date.now(),lastCommand:0,msgCount:0,msgWindow:Date.now()};
+ return {id,character:cleanCharacter(appearance),...partySpawn(mp?.members.size||0),dir:1,walk:0,moving:false,hp:100+(playerRank()-1)*9,potions:3,build:{...newBuild(),pending:[...state.runeDiscoveries]},equipped:'blade',stamina:100,hurt:0,poison:0,poisonTick:0,cd:0,dash:0,dashAngle:0,aim:0,input:{x:0,y:0,attack:false},lastInput:Date.now(),lastCommand:0,msgCount:0,msgWindow:Date.now()};
 }
-function resetPartyForWorld(){
- let i=0;for(const a of mp.members.values()){Object.assign(a,{...partySpawn(i++),hp:maxHp(),stamina:100,hurt:1.5,poison:0,dash:0,cd:0,moving:false,input:{x:0,y:0,attack:false}})}
+function resetPartyForWorld(replenish=true){
+ let i=0;for(const a of mp.members.values()){Object.assign(a,{...partySpawn(i++),hp:maxHp(a),potions:Math.min(MAX_POTIONS,a.potions+(replenish?2:0)),stamina:100,hurt:1.5,poison:0,dash:0,cd:0,moving:false,input:{x:0,y:0,attack:false}})}
 }
 function nearbyActor(a,p,r=68){return p&&dist(a,p)<=r}
 function actorWeapon(a){return weapons.find(w=>w.id===a.equipped)||weapons[0]}
 function damageActor(a,amount){
  if(a===player){damagePlayer(amount);return}
  if(a.hurt>0||a.dash>0||safeAt(a.x,a.y))return;
- a.hp=Math.max(0,a.hp-amount);a.hurt=.7;floatText(a.x,a.y-36,'−'+amount,'#ffa69a');
- if(a.hp===0){state.deaths++;Object.assign(a,{hp:maxHp(),x:camp.x,y:camp.y+64,stamina:100,poison:0,dash:0,hurt:1.5,cd:.3,moving:false});a.input={x:0,y:0,attack:false};mp?.net?.send(a.id,{type:'notice',message:'You fell in the wilds. Your party gear and coins are safe.'})}
+ amount=damageTaken(amount,a);a.hp=Math.max(0,a.hp-amount);a.hurt=.7;floatText(a.x,a.y-36,'−'+amount,'#ffa69a');
+ if(a.hp===0){state.deaths++;Object.assign(a,{hp:maxHp(a),potions:Math.max(a.potions,1),x:camp.x,y:camp.y+64,stamina:100,poison:0,dash:0,hurt:1.5,cd:.3,moving:false});a.input={x:0,y:0,attack:false};mp?.net?.send(a.id,{type:'notice',message:'You fell in the wilds. Your party gear and coins are safe.'})}
 }
 function poisonActor(a){if(a===player){if(hurtCooldown<=0&&dashTimer<=0){poisonTimer=4;poisonTick=1}}else if(a.hurt<=0&&a.dash<=0){a.poison=4;a.poisonTick=1}}
 function remoteAttack(a){
  if(a.cd>0)return;
- const w=actorWeapon(a),damage=damageValue(w);let nearest=null,d=Infinity;
+ const w=actorWeapon(a),damage=damageValue(w,a);let nearest=null,d=Infinity;
  for(const e of enemies){if(e.hp<=0)continue;const dd=dist(a,e);if(dd<d&&dd<=w.range+(e.kind==='boss'?24:w.kind==='bow'?0:5)){nearest=e;d=dd}}
  if(nearest)a.aim=Math.atan2(nearest.y-a.y,nearest.x-a.x);
- a.dir=Math.cos(a.aim)>=0?1:-1;a.cd=w.cooldown;
+ a.dir=Math.cos(a.aim)>=0?1:-1;a.cd=attackTime(w,a);
  if(w.kind==='bow'){projectiles.push({x:a.x+Math.cos(a.aim)*13,y:a.y+Math.sin(a.aim)*13,vx:Math.cos(a.aim)*440,vy:Math.sin(a.aim)*440,life:w.range/440,kind:'arrow',damage,color:w.color,pierced:new Set()});return}
  effects.push({kind:w.kind==='spear'?'thrust':'slash',x:a.x,y:a.y-6,angle:a.aim,range:w.range,color:w.color,life:.24,max:.24});
  for(const e of enemies){if(e.hp<=0||dist(a,e)>w.range+(e.kind==='boss'?24:5))continue;const direction=Math.atan2(e.y-a.y,e.x-a.x),delta=Math.atan2(Math.sin(direction-a.aim),Math.cos(direction-a.aim)),arc=w.kind==='axe'?1.48:w.kind==='spear'?.52:1.04;if(Math.abs(delta)<=arc)hitEnemy(e,damage,a.aim)}
@@ -858,11 +978,11 @@ function remoteAttack(a){
 function updateRemotePlayers(dt){
  let changed=false;
  for(const a of mp.members.values()){
-  a.cd=Math.max(0,a.cd-dt);a.hurt=Math.max(0,a.hurt-dt);a.stamina=Math.min(100,a.stamina+28*dt);
+  a.cd=Math.max(0,a.cd-dt);a.hurt=Math.max(0,a.hurt-dt);a.stamina=Math.min(100,a.stamina+28*(1+bonus('stamina',a))*dt);
   if(a.poison>0){a.poison=Math.max(0,a.poison-dt);a.poisonTick-=dt;if(a.poisonTick<=0){a.poisonTick=1;damageActor(a,4)}}
-  if(safeAt(a.x,a.y)){a.poison=0;a.hp=Math.min(maxHp(),a.hp+24*dt)}
+  if(safeAt(a.x,a.y)){a.poison=0;a.hp=Math.min(maxHp(a),a.hp+24*dt)}
   if(Date.now()-a.lastInput>1900)a.input={x:0,y:0,attack:false};
-  let dx=a.input.x,dy=a.input.y,speed=145,n=Math.hypot(dx,dy);
+  let dx=a.input.x,dy=a.input.y,speed=145*(1+bonus('speed',a)),n=Math.hypot(dx,dy);
   if(a.dash>0){dx=Math.cos(a.dashAngle);dy=Math.sin(a.dashAngle);n=1;speed=350;a.dash=Math.max(0,a.dash-dt)}
   a.moving=false;
   if(n>.06){const ox=a.x,oy=a.y,nx=a.x+dx*speed*dt,ny=a.y+dy*speed*dt;if(isWalkable(nx,a.y))a.x=nx;if(isWalkable(a.x,ny))a.y=ny;a.moving=dist(a,{x:ox,y:oy})>.01;a.walk+=dt;state.steps+=dist(a,{x:ox,y:oy});if(Math.abs(dx)>.1)a.dir=dx>0?1:-1;a.aim=Math.atan2(dy,dx);if(reveal(a))changed=true}
@@ -881,30 +1001,31 @@ function sendInput(x,y,attack,dt){if(!guestActive())return;
 }
 function remoteAction(a,m){
  if(m.action==='attack'){remoteAttack(a);return}
- if(m.action==='dash'){if(a.stamina>=35&&a.dash<=0){a.dashAngle=Math.hypot(a.input.x,a.input.y)>.1?Math.atan2(a.input.y,a.input.x):a.aim;a.stamina-=35;a.dash=.24;effects.push({kind:'burst',x:a.x,y:a.y-8,life:.25,max:.25,color:'#cce3ea'})}return}
+ if(m.action==='dash'){if(a.stamina>=dashCost(a)&&a.dash<=0){a.dashAngle=Math.hypot(a.input.x,a.input.y)>.1?Math.atan2(a.input.y,a.input.x):a.aim;a.stamina-=dashCost(a);a.dash=.24;effects.push({kind:'burst',x:a.x,y:a.y-8,life:.25,max:.25,color:'#cce3ea'})}return}
  // Rate-limit discrete actions; the host checks all costs, range, and ownership.
  const now=Date.now();if(now-a.lastCommand<160&&m.action!=='appearance')return;a.lastCommand=now;
  if(m.action==='appearance'){a.character=cleanCharacter(m.value);updateRoster();return}
- if(m.action==='potion'){if(state.potions>0&&(a.hp<maxHp()||a.poison>0)){state.potions--;a.hp=Math.min(maxHp(),a.hp+Math.ceil(maxHp()*.55));a.poison=0;a.poisonTick=0}return}
+ if(m.action==='skill'||m.action==='rune'){changeBuild(a,m.action,m.value);return}
+ if(m.action==='potion'){if(a.potions>0&&(a.hp<maxHp(a)||a.poison>0)){addPotions(a,-1);a.hp=Math.min(maxHp(a),a.hp+Math.ceil(maxHp(a)*healFraction(a)));a.poison=0;a.poisonTick=0}return}
  if(m.action==='equip'){
   const w=weapons.find(w=>w.id===m.value);if(!w)return;
   if(!state.owned.includes(w.id)){if(!nearbyActor(a,shop)||w.loot||worldStage<(w.stage||1)||state.coins<w.cost)return;state.coins-=w.cost;state.owned.push(w.id)}a.equipped=w.id;return
  }
- if(m.action==='buyPotion'){if(nearbyActor(a,shop)&&state.coins>=12&&state.potions<99){state.coins-=12;state.potions++}return}
+ if(m.action==='buyPotion'){if(nearbyActor(a,shop)&&state.coins>=POTION_PRICE&&a.potions<MAX_POTIONS){state.coins-=POTION_PRICE;addPotions(a,1)}return}
  if(m.action!=='interact')return;
  const p=places.find(p=>(p.id||p.type)===m.value);if(!nearbyActor(a,p))return;
  if(p.type==='relic'&&!state.lit.includes(p.id)){state.lit.push(p.id);state.totalLanterns++;gainXP(25*worldStage);onlineNotice(a.character.name+' awakened '+p.name+'.')}
  else if(p.type==='cache'&&!state.found.includes(p.id)){state.found.push(p.id);state.totalKeepsakes++;gainXP(12);onlineNotice(a.character.name+' discovered '+p.name+'.')}
- else if(p.type==='crate'&&!state.opened.includes(p.id)){state.opened.push(p.id);state.totalCrates++;state.coins+=p.coins;state.potions=Math.min(99,state.potions+p.potions);gainXP(18*worldStage);if(p.weapon&&!state.owned.includes(p.weapon))state.owned.push(p.weapon);onlineNotice(a.character.name+' opened '+p.name+' · party loot collected.')}
- else if(p.type==='sanctuary'&&!state.bossActive&&!state.bossDefeated&&state.lit.length===relics.length){activateBoss();a.hp=Math.min(maxHp(),a.hp+Math.ceil(maxHp()*.3));onlineNotice(chapter().guardian+' has awakened!')}
+ else if(p.type==='crate'&&!state.opened.includes(p.id)){state.opened.push(p.id);state.totalCrates++;state.coins+=p.coins;addPotions(a,p.potions);const runeFound=discoverRune(p.rune);gainXP(18*worldStage);if(p.weapon&&!state.owned.includes(p.weapon))state.owned.push(p.weapon);onlineNotice(a.character.name+' opened '+p.name+(runeFound?' · New rune available in Progress!':' · party loot collected.'))}
+ else if(p.type==='sanctuary'&&!state.bossActive&&!state.bossDefeated&&state.lit.length===relics.length){activateBoss();a.hp=Math.min(maxHp(a),a.hp+Math.ceil(maxHp(a)*.3));onlineNotice(chapter().guardian+' has awakened!')}
  updateHud();updateCombatHud()
 }
 const roundNet=n=>Math.round(n*10)/10;
-function actorPacket(a,local=false){return {id:local?'host':a.id,character:local?character:a.character,x:roundNet(a.x),y:roundNet(a.y),dir:a.dir,walk:roundNet(a.walk),moving:a.moving,hp:roundNet(local?state.hp:a.hp),equipped:local?state.equipped:a.equipped,stamina:roundNet(local?stamina:a.stamina),hurt:roundNet(local?hurtCooldown:a.hurt),poison:roundNet(local?poisonTimer:a.poison)}}
+function actorPacket(a,local=false){return {id:local?'host':a.id,character:local?character:a.character,x:roundNet(a.x),y:roundNet(a.y),dir:a.dir,walk:roundNet(a.walk),moving:a.moving,hp:roundNet(local?state.hp:a.hp),equipped:local?state.equipped:a.equipped,build:local?state.build:a.build,potions:local?state.potions:a.potions,stamina:roundNet(local?stamina:a.stamina),hurt:roundNet(local?hurtCooldown:a.hurt),poison:roundNet(local?poisonTimer:a.poison)}}
 function snapshot(){
  // Compact enemy tuples use deterministic spawn order; the clients never simulate world authority.
  return {type:'snapshot',seq:++mp.seq,world:{...state,x:player.x,y:player.y},actors:[actorPacket(player,true),...[...mp.members.values()].map(a=>actorPacket(a))],
- enemies:enemies.map(e=>[roundNet(e.x),roundNet(e.y),roundNet(e.hp),roundNet(e.windup),roundNet(e.flash),e.dir,e.active?1:0,roundNet(e.move),e.phase||0,e.pattern||0,e.attackType||'',roundNet(e.targetX||0),roundNet(e.targetY||0)]),
+ enemies:enemies.map(e=>[roundNet(e.x),roundNet(e.y),roundNet(e.hp),roundNet(e.windup),roundNet(e.flash),e.dir,e.active?1:0,roundNet(e.move),e.phase||0,e.pattern||0,e.attackType||'',roundNet(e.targetX||0),roundNet(e.targetY||0),e.stats.level]),
  shots:projectiles.map(({pierced,...p})=>p),fx:effects.slice(-35)}
 }
 function sendSnapshots(dt){if(!hostActive())return;mp.sendTimer+=dt;if(mp.sendTimer<.167)return;mp.sendTimer=0;if(!mp.members.size)return;
@@ -917,18 +1038,18 @@ function applySnapshot(m){
  const mine=m.actors.find(a=>a.id===mp.self);if(!mine||!Number.isFinite(mine.x)||!Number.isFinite(mine.y))return;
  const wasStarted=mp.started,changed=!wasStarted||worldSeed!==m.world.seed||worldStage!==m.world.level,oldWin=wasStarted&&state.win,oldBoss=wasStarted&&state.bossDefeated,oldUi=wasStarted?[state.coins,state.potions,state.equipped,state.owned.length].join('/'):'',oldObjective=wasStarted?[state.lit.length,state.found.length,state.opened.length,state.bossActive,state.bossDefeated,state.win,percent()].join('/'):'';
  mp.started=true;mp.lastSeq=m.seq;mp.lastSnapshot=Date.now();
- if(changed){load({...m.world,x:mine.x,y:mine.y,hp:mine.hp,equipped:mine.equipped});setMode('play')}
+ if(changed){load({...m.world,x:mine.x,y:mine.y,hp:mine.hp,equipped:mine.equipped,build:mine.build,potions:mine.potions});setMode('play')}
  // Game data comes from the chosen host. Personal appearance is local and separately persisted.
- Object.assign(state,m.world,{x:mine.x,y:mine.y,hp:mine.hp,equipped:mine.equipped});
+ Object.assign(state,m.world,{x:mine.x,y:mine.y,hp:mine.hp,equipped:mine.equipped,build:cleanBuild(mine.build,Math.min(MAX_RANK,1+Math.floor(Math.sqrt(m.world.xp/45))),m.world.runeDiscoveries||[]),potions:numberOr(mine.potions,3,MAX_POTIONS)});
  if(changed||!Number.isFinite(player.visualX)||dist(player,mine)>160){player.visualX=mine.x;player.visualY=mine.y}Object.assign(player,{x:mine.x,y:mine.y,dir:mine.dir,walk:mine.walk,moving:mine.moving});stamina=mine.stamina;hurtCooldown=mine.hurt;poisonTimer=mine.poison;
  const previous=mp.remote;mp.remote=m.actors.filter(a=>a.id!==mp.self).map(a=>{const before=previous.find(p=>p.id===a.id);return {...a,character:cleanCharacter(a.character),visualX:!changed&&before&&dist(a,before)<160?before.visualX:a.x,visualY:!changed&&before&&dist(a,before)<160?before.visualY:a.y}});
  if(m.enemies.length>enemies.length&&!boss)spawnBoss();
- m.enemies.forEach((v,i)=>{const e=enemies[i];if(!e||!Array.isArray(v))return;[e.x,e.y,e.hp,e.windup,e.flash,e.dir,e.active,e.move,e.phase,e.pattern,e.attackType,e.targetX,e.targetY]=v;e.active=!!e.active});
+ m.enemies.forEach((v,i)=>{const e=enemies[i];if(!e||!Array.isArray(v))return;[e.x,e.y,e.hp,e.windup,e.flash,e.dir,e.active,e.move,e.phase,e.pattern,e.attackType,e.targetX,e.targetY]=v;e.active=!!e.active;if(e.kind!=='boss'&&Number.isInteger(v[13])&&v[13]!==e.stats.level){e.stats=enemyStats(e.kind,e,v[13]);e.maxHp=e.stats.hp}});
  projectiles=Array.isArray(m.shots)?m.shots:[];effects=Array.isArray(m.fx)?m.fx:[];
  const newObjective=[state.lit.length,state.found.length,state.opened.length,state.bossActive,state.bossDefeated,state.win,percent()].join('/');
  if(changed||oldObjective!==newObjective)updateHud();else updateCombatHud();
  const newUi=[state.coins,state.potions,state.equipped,state.owned.length].join('/');
- if(oldUi!==newUi&&(mode==='shop'||mode==='inventory'))renderWeapons(mode==='shop');
+ if(oldUi!==newUi&&(mode==='shop'||mode==='inventory'))renderWeapons(mode==='shop');refreshProgression();
  updatePartyHud();
  if(state.win&&!oldWin)showVictory();
  else if(changed)showChapterIntro();
@@ -940,9 +1061,10 @@ function handleMessage(id,m){
  if(!mp)return;
  if(mp.host){
   if(m.type==='hello'&&!mp.members.has(id)){
+   if(m.version!==PROTOCOL){mp.net.send(id,{type:'reject',reason:'Game versions differ. Refresh both game pages and create a new lobby.'});return}
    if(mp.members.size>=3){const net=mp.net;net.send(id,{type:'reject',reason:'This lobby is full (4 players).'});setTimeout(()=>net.drop(id),300);return}
    const a=createActor(id,m.character);mp.members.set(id,a);
-   mp.net.send(id,{type:'welcome',you:id,players:roster()});updateRoster();
+   mp.net.send(id,{type:'welcome',version:PROTOCOL,you:id,players:roster()});updateRoster();
    if(mp.started){mp.net.send(id,snapshot());onlineNotice(a.character.name+' joined the expedition.')}
    return
   }
@@ -954,7 +1076,7 @@ function handleMessage(id,m){
   if(id!==mp.hostId)return;
   if(m.type==='reject'){leaveMultiplayer(typeof m.reason==='string'?m.reason.slice(0,150):'The lobby is unavailable.');return}
   if(m.type==='closed'){leaveMultiplayer('The host ended the expedition.');return}
-  if(m.type==='welcome'&&typeof m.you==='string'){mp.self=m.you;clearTimeout(mp.welcomeTimer);mp.roster=(m.players||[]).slice(0,4).map(a=>({id:a.id,host:!!a.host,character:cleanCharacter(a.character)}));mp.ready=true;showLobby();return}
+  if(m.type==='welcome'&&typeof m.you==='string'){if(m.version!==PROTOCOL){leaveMultiplayer('Game versions differ. Refresh both game pages and create a new lobby.');return}mp.self=m.you;clearTimeout(mp.welcomeTimer);mp.roster=(m.players||[]).slice(0,4).map(a=>({id:a.id,host:!!a.host,character:cleanCharacter(a.character)}));mp.ready=true;showLobby();return}
   if(!mp.self)return;
   if(m.type==='roster'&&Array.isArray(m.players)){mp.roster=m.players.slice(0,4).map(a=>({id:a.id,host:!!a.host,character:cleanCharacter(a.character)}));updateRoster()}
   else if(m.type==='snapshot')applySnapshot(m);
