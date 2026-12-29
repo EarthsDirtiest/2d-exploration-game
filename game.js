@@ -369,7 +369,7 @@ function drawPlayer(time,actor=player,local=true){
  if(guestActive()&&Number.isFinite(actor.visualX))actor={...actor,x:actor.visualX,y:actor.visualY};
  const profile=local?character:actor.character,w=local?currentWeapon():weapons.find(w=>w.id===actor.equipped)||weapons[0];
  drawHero(c,time,actor,profile,w,local?hurtCooldown:actor.hurt||0);
- if(mp&&mp.started){c.font='bold 10px system-ui';c.textAlign='center';c.lineWidth=2;c.strokeStyle='#112323';c.strokeText(profile.name,actor.x,actor.y-42);c.fillStyle=local?'#f6dda0':'#b0f2e7';c.fillText(profile.name,actor.x,actor.y-42);if(!local){rect(c,actor.x-13,actor.y-38,26,3,'#172728');rect(c,actor.x-12,actor.y-37,24*clamp(actor.hp/maxHp(),0,1),1,'#9bdfbc')}}
+ if(mp&&mp.started&&(!local||!remoteActors().some(a=>dist(a,actor)<46))){c.font='bold 10px system-ui';c.textAlign='center';c.lineWidth=2;c.strokeStyle='#112323';c.strokeText(profile.name,actor.x,actor.y-42);c.fillStyle=local?'#f6dda0':'#b0f2e7';c.fillText(profile.name,actor.x,actor.y-42);if(!local){rect(c,actor.x-13,actor.y-38,26,3,'#172728');rect(c,actor.x-12,actor.y-37,24*clamp(actor.hp/maxHp(),0,1),1,'#9bdfbc')}}
 }
 function render(time){
  c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=worldStage===3?'#594e62':worldStage===2?'#305570':'#2d5a69';c.fillRect(0,0,ww,hh);c.save();c.translate(ww/2,hh/2);c.scale(zoom,zoom);const cx=Math.round(cam.x),cy=Math.round(cam.y);c.translate(-cx,-cy);c.imageSmoothingEnabled=false;
@@ -383,7 +383,7 @@ function render(time){
  for(let i=0;i<30;i++){const x=cx+Math.sin(i*12.7+time*.13)*ww/(zoom*1.6),y=cy+Math.cos(i*7.1+time*.16)*hh/(zoom*1.6);if(landAt(x,y)){const a=.18+.28*(.5+.5*Math.sin(time*1.2+i));circle(c,x,y,i%6===0?1.7:1,(worldStage===2?'rgba(181,224,234,':worldStage===3?'rgba(247,181,137,':'rgba(249,231,165,')+a+')')}}
  c.restore();
 }
-function tick(now){let dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;elapsed+=dt;
+function simulate(dt){elapsed+=dt;
  if(mode==='play'||hostActive()||guestActive()){
   let dx=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+joy.x,dy=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0)+joy.y;
   if(mode!=='play'){dx=dy=0}let n=Math.hypot(dx,dy);if(n>1){dx/=n;dy/=n}let speed=145;if(!guestActive()&&dashTimer>0){dx=Math.cos(dashAngle);dy=Math.sin(dashAngle);n=1;speed=350;dashTimer=Math.max(0,dashTimer-dt)}if(guestActive()){sendInput(dx,dy,mode==='play'&&(attackHeld||keys.has(' ')),dt)}else if(n>.06){let nx=player.x+dx*speed*dt,ny=player.y+dy*speed*dt,oldX=player.x,oldY=player.y;if(isWalkable(nx,player.y))player.x=nx;if(isWalkable(player.x,ny))player.y=ny;player.moving=Math.hypot(player.x-oldX,player.y-oldY)>.01;player.walk+=dt;state.steps+=Math.hypot(player.x-oldX,player.y-oldY);if(Math.abs(dx)>.1)player.dir=dx>0?1:-1;if(attackFlash<=0)aimAngle=Math.atan2(dy,dx);dirty=true;if(reveal())updateHud()}else player.moving=false;
@@ -394,8 +394,10 @@ function tick(now){let dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;ela
   saveTimer+=dt;if(saveTimer>2){saveTimer=0;if(dirty)save()}
   lastMini+=dt;if(lastMini>=.16){drawMap(mini);lastMini=0}
  }else if(mode==='title'){cam.x=camp.x+Math.sin(elapsed*.13)*85;cam.y=camp.y+Math.cos(elapsed*.1)*30}
- render(elapsed);requestAnimationFrame(tick);
 }
+function tick(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;simulate(dt);render(elapsed);requestAnimationFrame(tick)}
+// Keep the authoritative simulation moving if a host briefly switches tabs. Browser/OS sleep can still suspend it.
+if(typeof setInterval==='function')setInterval(()=>{if(document.hidden&&hostActive()){const now=performance.now();let remaining=Math.min(.25,Math.max(0,(now-last)/1000));last=now;while(remaining>.001){const step=Math.min(.05,remaining);simulate(step);remaining-=step}}},100);
 // Combat, merchants and the game-only currency economy.
 function currentWeapon(){return weapons.find(w=>w.id===state.equipped)||weapons[0]}
 function updateCombatHud(){
@@ -776,7 +778,7 @@ $('multiplayer').onclick=()=>showMultiplayer();
 $('partyButton').onclick=()=>{if(mode==='play')showParty()};
 
 function showMultiplayer(prefill='',message=''){
- openPanel('Adventure together','MULTIPLAYER','<p>Explore the same randomized world with up to 4 players. The host keeps the session open; each player controls their own wayfarer.</p><div class="panel-actions"><button id="createLobby" class="primary">Create lobby <span>→</span></button></div><div class="lobby-fields"><label for="lobbyCode">Invite code<input id="lobbyCode" maxlength="14" placeholder="Enter lobby code" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button id="joinLobby" class="secondary">Join lobby <span>→</span></button></div><div class="connection-status" id="connectionStatus" role="status"></div><p class="note">Peer-to-peer sessions are separate from single-player saves. A shared party wallet, weapons, loot and XP make progress cooperative; health and equipped weapons are individual.</p>','title','multiplayer');
+ openPanel('Adventure together','MULTIPLAYER','<p>Explore the same randomized world with up to 4 players. The host keeps the session open; each player controls their own wayfarer.</p><div class="panel-actions"><button id="createLobby" class="primary">Create lobby <span>→</span></button></div><div class="lobby-fields"><label for="lobbyCode">Invite code<input id="lobbyCode" maxlength="14" placeholder="Enter lobby code" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button id="joinLobby" class="secondary">Join lobby <span>→</span></button></div><div class="connection-status" id="connectionStatus" role="status"></div><p class="note">Online sessions use a real-time server and are separate from single-player saves. A shared party wallet, weapons, loot and XP make progress cooperative; health and equipped weapons are individual.</p>','title','multiplayer');
  $('lobbyCode').value=prefill;$('connectionStatus').textContent=message;
  $('createLobby').onclick=()=>connectLobby(true,'');
  function join(){const code=window.LanternNet?.normalize($('lobbyCode').value);if(!window.LanternNet?.valid(code)){$('connectionStatus').textContent='Enter the 10-character lobby code.';return}connectLobby(false,code)}
@@ -787,7 +789,7 @@ function connectLobby(host,room){
  if(!window.LanternNet){showMultiplayer(room,'Multiplayer could not load. Refresh the page and try again.');return}
  const session={host,room,net:null,started:false,members:new Map(),remote:[],roster:[],self:host?'host':'',ready:false,status:'Connecting…',sendTimer:0,inputTimer:0,lastSeq:-1,seq:0,lastSnapshot:Date.now(),welcomeTimer:null};
  mp=session;
- openPanel(host?'Creating lobby':'Joining lobby','CONNECTING','<p id="connectionStatus" role="status">Connecting to the peer-to-peer signaling service…</p><div class="panel-actions"><button class="secondary" id="cancelConnect">Cancel</button></div>','title','connecting');
+ openPanel(host?'Creating lobby':'Joining lobby','CONNECTING','<p id="connectionStatus" role="status">Connecting to multiplayer server…</p><div class="panel-actions"><button class="secondary" id="cancelConnect">Cancel</button></div>','title','connecting');
  $('cancelConnect').onclick=()=>leaveMultiplayer();
  const current=()=>mp===session;
  const hooks={
@@ -814,7 +816,7 @@ function updatePartyHud(){if(!mp||!mp.started){$('partyHud').hidden=true;return}
 function updateRoster(){if(!mp)return;if(mp.host)mp.net?.broadcast({type:'roster',players:roster()});if(mode==='lobby'){$('partyList').innerHTML=partyRows();$('lobbyCount').textContent=roster().length+' / 4 players'}else if(mode==='party'&&$('partyList'))$('partyList').innerHTML=partyRows();updatePartyHud()}
 function showLobby(){
  if(!mp)return;
- openPanel('Expedition lobby','MULTIPLAYER','<div class="room-code"><strong>'+escapeHtml(mp.room)+'</strong><button id="copyRoom">Copy code</button></div><p class="connection-status" id="connectionStatus" role="status">'+(mp.host?'Share this code with your friends.':(mp.transport==='local'?'Connected in another tab on this device. Waiting for the host to start.':'Connected online. Waiting for the host to start.'))+'</p><div class="eyebrow" id="lobbyCount"></div><div class="party-list" id="partyList"></div><div class="panel-actions">'+(mp.host?'<button class="primary" id="launchParty">Start adventure <span>→</span></button>':'')+'<button class="secondary" id="leaveLobby">Leave lobby</button></div>','title','lobby');
+ openPanel('Expedition lobby','MULTIPLAYER','<div class="room-code"><strong>'+escapeHtml(mp.room)+'</strong><button id="copyRoom">Copy code</button></div><p class="connection-status" id="connectionStatus" role="status">'+(mp.host?'Share this code with your friends.':'Connected to the multiplayer server. Waiting for the host to start.')+'</p><div class="eyebrow" id="lobbyCount"></div><div class="party-list" id="partyList"></div><div class="panel-actions">'+(mp.host?'<button class="primary" id="launchParty">Start adventure <span>→</span></button>':'')+'<button class="secondary" id="leaveLobby">Leave lobby</button></div>','title','lobby');
  $('copyRoom').onclick=async()=>{try{await navigator.clipboard.writeText(mp.room);$('connectionStatus').textContent='Invite code copied.'}catch{$('connectionStatus').textContent='Copy the displayed code and send it to your friends.'}};
  $('leaveLobby').onclick=()=>leaveMultiplayer();
  if(mp.host)$('launchParty').onclick=()=>{mp.started=true;start(newState());resetPartyForWorld();updatePartyHud();sendSnapshots(1)};
@@ -859,7 +861,7 @@ function updateRemotePlayers(dt){
   a.cd=Math.max(0,a.cd-dt);a.hurt=Math.max(0,a.hurt-dt);a.stamina=Math.min(100,a.stamina+28*dt);
   if(a.poison>0){a.poison=Math.max(0,a.poison-dt);a.poisonTick-=dt;if(a.poisonTick<=0){a.poisonTick=1;damageActor(a,4)}}
   if(safeAt(a.x,a.y)){a.poison=0;a.hp=Math.min(maxHp(),a.hp+24*dt)}
-  if(Date.now()-a.lastInput>700)a.input={x:0,y:0,attack:false};
+  if(Date.now()-a.lastInput>1900)a.input={x:0,y:0,attack:false};
   let dx=a.input.x,dy=a.input.y,speed=145,n=Math.hypot(dx,dy);
   if(a.dash>0){dx=Math.cos(a.dashAngle);dy=Math.sin(a.dashAngle);n=1;speed=350;a.dash=Math.max(0,a.dash-dt)}
   a.moving=false;
@@ -869,7 +871,14 @@ function updateRemotePlayers(dt){
  if(changed)updateHud()
 }
 function sendAction(action,value){if(guestActive()&&mp.hostId)mp.net.send(mp.hostId,{type:'action',action,value})}
-function sendInput(x,y,attack,dt){if(!guestActive())return;mp.inputTimer+=dt;if(mp.inputTimer>=.066){mp.inputTimer=0;const len=Math.hypot(x,y);if(len>1){x/=len;y/=len}mp.net.send(mp.hostId,{type:'input',x,y,attack:!!attack})}if(Date.now()-mp.lastSnapshot>20000)leaveMultiplayer('The host is not responding. Keep the host tab active and rejoin.')}
+function sendInput(x,y,attack,dt){if(!guestActive())return;
+ mp.inputTimer+=dt;const len=Math.hypot(x,y);if(len>1){x/=len;y/=len}
+ x=Math.round(x*50)/50;y=Math.round(y*50)/50;attack=!!attack;const key=[x,y,attack].join('/'),active=Math.hypot(x,y)>.06||attack,changed=key!==mp.lastInputKey;
+ // Send changes immediately (at most ~6 Hz), then repeat input only as a keepalive.
+ const due=mp.lastInputKey===undefined||changed&&(mp.inputTimer>=.14||!active)||mp.inputTimer>=(active?.5:1.1);
+ if(due&&mp.net.send(mp.hostId,{type:'input',x,y,attack})!==false){mp.inputTimer=0;mp.lastInputKey=key}
+ if(Date.now()-mp.lastSnapshot>25000)leaveMultiplayer('The host is not updating the world. Keep the host tab active and rejoin.')
+}
 function remoteAction(a,m){
  if(m.action==='attack'){remoteAttack(a);return}
  if(m.action==='dash'){if(a.stamina>=35&&a.dash<=0){a.dashAngle=Math.hypot(a.input.x,a.input.y)>.1?Math.atan2(a.input.y,a.input.x):a.aim;a.stamina-=35;a.dash=.24;effects.push({kind:'burst',x:a.x,y:a.y-8,life:.25,max:.25,color:'#cce3ea'})}return}
@@ -898,7 +907,11 @@ function snapshot(){
  enemies:enemies.map(e=>[roundNet(e.x),roundNet(e.y),roundNet(e.hp),roundNet(e.windup),roundNet(e.flash),e.dir,e.active?1:0,roundNet(e.move),e.phase||0,e.pattern||0,e.attackType||'',roundNet(e.targetX||0),roundNet(e.targetY||0)]),
  shots:projectiles.map(({pierced,...p})=>p),fx:effects.slice(-35)}
 }
-function sendSnapshots(dt){if(!hostActive())return;mp.sendTimer+=dt;if(mp.sendTimer>=.067){mp.sendTimer=0;mp.net.broadcast(snapshot())}}
+function sendSnapshots(dt){if(!hostActive())return;mp.sendTimer+=dt;if(mp.sendTimer<.167)return;mp.sendTimer=0;if(!mp.members.size)return;
+ const packet=snapshot(),key=JSON.stringify({...packet,seq:0}),now=Date.now();
+ // One snapshot goes to everyone. Idle worlds receive a full heartbeat every 1.5 s.
+ if(dt>=1||key!==mp.lastSnapshotKey||now-(mp.lastSnapshotSent||0)>1500){if(mp.net.broadcast(packet)!==false){mp.lastSnapshotKey=key;mp.lastSnapshotSent=now}}
+}
 function applySnapshot(m){
  if(!mp||mp.host||!Number.isSafeInteger(m.seq)||m.seq<=mp.lastSeq||!validSave(m.world)||!Array.isArray(m.actors)||!Array.isArray(m.enemies))return;
  const mine=m.actors.find(a=>a.id===mp.self);if(!mine||!Number.isFinite(mine.x)||!Number.isFinite(mine.y))return;

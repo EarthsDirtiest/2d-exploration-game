@@ -28,12 +28,12 @@ Run `node tests/game.test.cjs` from the repository. Add `--stress` for 60 more g
 
 Original world, art, and game code generated with Canvas and vanilla JavaScript.
 
-## Co-op multiplayer (v4)
+## Co-op multiplayer (v5)
 
 - On the title screen, choose **Customize character**, set a name and appearance, and save it. Appearance is stored locally and applies to single-player and online.
 - Choose **Multiplayer → Create lobby**. Share the ten-character code; up to three friends can join from the same game page via **Join lobby**. The host can start the adventure at any time, and friends may join an active expedition.
 - The host simulates the generated world, enemy AI, projectiles, guardians, loot, and chapter progress. Guests send movement and action inputs. Each wayfarer has individual health, stamina, equipped weapon, appearance, and name. The party shares unlocked weapons, coins, potions, XP, discoveries, and campaign progress. The fortune table remains single-player only to avoid wagering the whole party's funds.
 - The host leads chapter travel. Keep the host tab open and active; ending the expedition or losing the host disconnects the other players. Co-op sessions are temporary and do not overwrite local single-player saves.
-- PeerJS 1.5.5 is loaded on demand, using its public signaling service and encrypted WebRTC data channels. No paid backend or account is required. Internet connectivity is required, and restrictive NAT/firewall configurations or signaling-service outages may prevent connections. Same-browser tabs can also connect through a local BroadcastChannel, while separate devices use WebRTC. No dedicated TURN relay or host migration is configured.
+- Online play uses a separate Supabase project on its free plan. Supabase Realtime relays messages over secure WebSockets rather than WebRTC, so no peer connection or port forwarding is required. The host still simulates the world. The invite code is hashed into an ephemeral room topic; no game state is stored in the database, and no player account is required. Use only invite codes shared by people you trust. The free Realtime plan has monthly usage and throughput limits; snapshots and movement packets are rate-limited to reduce usage. Host migration and persistent online saves are not configured.
 
-Tests: `node tests/game.test.cjs` and `node tests/multiplayer.test.cjs` and `node tests/transport.test.cjs`. The multiplayer tests simulate separate game clients, host validation and synchronized progression; the transport tests exercise signaling handshakes and same-device messaging.
+Tests: `node tests/game.test.cjs` and `node tests/multiplayer.test.cjs` and `node tests/transport.test.cjs`. The multiplayer tests simulate separate game clients, host validation and synchronized progression; the transport tests exercise server subscription, invite discovery, relayed messages, and disconnects.

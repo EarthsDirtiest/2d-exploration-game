@@ -1,78 +1,128 @@
-/* Peer-to-peer transport. No account or game server is required. */
+/* Supabase Realtime transport for the host-authoritative co-op game.
+   Rooms are temporary, isolated by a high-entropy invite topic, and do not store game data. */
 'use strict';
 (() => {
-  const PREFIX='lantern-wilds-v4-', VERSION=4, ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const PREFIX='lantern-wilds-v5-',VERSION=5,ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const URL='https://ltmtpvikcesouqvsjesq.supabase.co',KEY='sb_publishable_KOjnEhrHQ3vmbZHQI2ZJYA_12cH2zrB';
+  const SDK='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0';
   let loader;
   function code(){const a=crypto.getRandomValues(new Uint8Array(10));return Array.from(a,n=>ALPHABET[n%32]).join('')}
   function normalize(value){return String(value||'').trim().toUpperCase().replace(/[-\s]/g,'')}
   function valid(value){return /^[A-HJ-NP-Z2-9]{10}$/.test(normalize(value))}
+  function id(){return Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')}
+  const validId=value=>typeof value==='string'&&/^[a-f0-9]{32}$/.test(value);
+  async function topic(room){
+    // Hash the invite code so the room topic never contains the shareable code itself.
+    const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(PREFIX+room));
+    return PREFIX+Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
+  }
   function library(){
-    if(typeof window.Peer==='function')return Promise.resolve(window.Peer);
+    if(typeof window.supabase?.createClient==='function')return Promise.resolve(window.supabase);
     if(!loader)loader=new Promise((resolve,reject)=>{
-      const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';s.async=true;s.crossOrigin='anonymous';
-      const timeout=setTimeout(()=>{s.remove();reject(new Error('Could not load the multiplayer connection library.'))},12000);
-      s.onload=()=>{clearTimeout(timeout);typeof window.Peer==='function'?resolve(window.Peer):reject(new Error('Multiplayer library unavailable.'))};
-      s.onerror=()=>{clearTimeout(timeout);s.remove();reject(new Error('Could not load multiplayer. Check your internet connection.'))};document.head.appendChild(s);
+      const s=document.createElement('script');s.src=SDK;s.async=true;s.crossOrigin='anonymous';
+      const timeout=setTimeout(()=>{s.remove();reject(new Error('The online connection library could not load. Check your internet connection.'))},12000);
+      s.onload=()=>{clearTimeout(timeout);typeof window.supabase?.createClient==='function'?resolve(window.supabase):reject(new Error('Online multiplayer library is unavailable.'))};
+      s.onerror=()=>{clearTimeout(timeout);s.remove();reject(new Error('The online connection library could not load. Check your internet connection.'))};document.head.appendChild(s);
     }).catch(e=>{loader=null;throw e});
     return loader;
   }
   function session(host,room,hooks){
-    const peers=new Map();let peer,closed=false,ready=false,timeout,link,channel,localTimer,localChosen=false,signaled=false;
-    const localId=host?'local-host':'local-'+code()+code();
-    const api={host,room,close,send,broadcast,drop:id=>peers.get(id)?.close()};
-    function send(id,message){const conn=peers.get(id);if(!closed&&conn?.open){try{if((conn.dataChannel?.bufferedAmount||0)>500000)return false;conn.send(JSON.stringify({v:VERSION,...message}));return true}catch{return false}}return false}
-    function broadcast(message){for(const id of peers.keys())send(id,message)}
-    function close(){if(closed)return;closed=true;clearTimeout(timeout);clearTimeout(localTimer);for(const conn of peers.values())conn.close();peers.clear();channel?.close();if(peer&&!peer.destroyed)peer.destroy()}
+    const peers=new Map(),self=id();let client,channel,closed=false,subscribed=false,ready=false,hostId='',timer,connectionDeadline=Date.now()+20000,lastHost=0,lastSent=0,lastProbe=0,lastWarn=0,missed=0;
+    const api={host,room,close,send,broadcast,drop,kind:'realtime'};
+    function warn(message){const now=Date.now();if(now-lastWarn>1500||!lastWarn){lastWarn=now;hooks.warning?.(message)}}
+    function post(kind,to,body){
+      if(closed||!subscribed||!channel)return false;
+      const payload={v:VERSION,kind,from:self,to,body};
+      try{
+        const result=channel.send({type:'broadcast',event:'lantern-packet',payload});
+        lastSent=Date.now();
+        Promise.resolve(result).then(status=>{if(closed)return;if(status==='ok')missed=0;else if(++missed>=3)warn('Online connection interrupted. Waiting for the server…')}).catch(()=>{if(!closed&&++missed>=3)warn('Online connection interrupted. Waiting for the server…')});
+        return true;
+      }catch{return false}
+    }
+    function send(to,message){
+      if(host?!peers.has(to):to!==hostId||!ready)return false;
+      if(!message||typeof message.type!=='string')return false;
+      return post('data',to,message)
+    }
+    function broadcast(message){if(!host||!peers.size)return false;return post('data','*',message)}
+    function drop(peer){
+      if(!host||!peers.has(peer))return;
+      post('drop',peer);peers.delete(peer);hooks.disconnected(peer)
+    }
+    function close(){
+      if(closed)return;
+      if(subscribed){if(host){if(peers.size)post('closed','*')}else if(hostId)post('leave',hostId)}
+      closed=true;clearInterval(timer);peers.clear();
+      if(client&&channel)Promise.resolve(client.removeChannel(channel)).catch(()=>{});
+      try{client?.realtime?.disconnect()}catch{}
+    }
     function failure(message){if(closed)return;close();hooks.error(message)}
-    function wire(conn,kind='webrtc'){
-      const id=conn.peer;let opened=false;
-      if(peers.has(id)){conn.close();return}
-      peers.set(id,conn);
-      const pending=setTimeout(()=>{if(!opened)conn.close()},35000);
-      conn.on('open',()=>{if(closed)return;opened=true;clearTimeout(pending);if(!host){ready=true;clearTimeout(timeout)}hooks.connected(id,kind)});
-      conn.on('data',raw=>{if(closed||typeof raw!=='string'||raw.length>200000)return;try{const m=JSON.parse(raw);if(m&&m.v===VERSION&&typeof m.type==='string')hooks.message(id,m)}catch{}});
-      const lost=()=>{clearTimeout(pending);if(peers.get(id)!==conn)return;peers.delete(id);if(closed)return;if(host){if(opened)hooks.disconnected(id)}else failure('Connection to the host was lost. Ask them to create or reopen the lobby.')};
-      conn.on('close',lost);conn.on('error',lost);
-      // A failure in ICE negotiation is different from an invalid invite code.
-      if(kind==='webrtc'&&conn.peerConnection?.addEventListener){
-        const pc=conn.peerConnection;
-        pc.addEventListener('iceconnectionstatechange',()=>{if(!host&&!closed&&!ready&&pc.iceConnectionState==='failed')failure('The network could not establish a direct peer connection. Try Wi-Fi or another network.')});
+    function receive({payload:m}){
+      if(closed||!m||m.v!==VERSION||!validId(m.from)||m.from===self||typeof m.kind!=='string'||(m.to!==self&&m.to!=='*'))return;
+      const now=Date.now();
+      if(host){
+        if(m.kind==='probe'&&m.to==='*'){
+          if(!peers.has(m.from)){
+            if(peers.size>=6){post('full',m.from);return}
+            peers.set(m.from,now);hooks.connected(m.from,'realtime')
+          }else peers.set(m.from,now);
+          post('accept',m.from);return
+        }
+        if(!peers.has(m.from)||m.to!==self)return;
+        peers.set(m.from,now);
+        if(m.kind==='leave'){peers.delete(m.from);hooks.disconnected(m.from);return}
+        if(m.kind==='ping'){post('pong',m.from);return}
+        if(m.kind!=='data')return;
+      }else{
+        if(!ready){
+          if(m.kind==='full'&&m.to===self){failure('This lobby is full. Ask the host for another lobby.');return}
+          if(m.kind!=='accept'||m.to!==self)return;
+          hostId=m.from;lastHost=now;ready=true;connectionDeadline=0;hooks.connected(hostId,'realtime');return
+        }
+        if(m.from!==hostId)return;
+        lastHost=now;
+        if(m.kind==='closed'||m.kind==='drop'){failure(m.kind==='closed'?'The host ended the expedition.':'The host closed your connection.');return}
+        if(m.kind!=='data')return;
+      }
+      const body=m.body;
+      if(!body||typeof body.type!=='string')return;
+      try{if(JSON.stringify(body).length>200000)return}catch{return}
+      hooks.message(m.from,body)
+    }
+    function monitor(){
+      if(closed)return;const now=Date.now();
+      if(connectionDeadline&&now>connectionDeadline){failure(subscribed&&!host?'No host responded to this invite. Check the code and make sure the host’s lobby is open.':'The multiplayer server did not respond. Check your connection and try again.');return}
+      if(!subscribed)return;
+      if(host){
+        for(const [peer,seen] of peers)if(now-seen>25000){peers.delete(peer);hooks.disconnected(peer)}
+        if(peers.size&&now-lastSent>2500)post('heartbeat','*')
+      }else if(!ready){
+        if(now-lastProbe>1000){lastProbe=now;post('probe','*')}
+      }else{
+        if(now-lastHost>25000){failure('The host is no longer responding. Rejoin once their game is open.');return}
+        if(now-lastSent>2500)post('ping',hostId)
       }
     }
-    function post(kind,to,data){channel?.postMessage({kind,to,from:localId,version:VERSION,data})}
-    function localConnection(id){
-      const listeners=new Map();
-      const conn={peer:id,open:false,on(event,fn){if(!listeners.has(event))listeners.set(event,[]);listeners.get(event).push(fn)},emit(event,...args){for(const fn of listeners.get(event)||[])fn(...args)},send(raw){if(conn.open)post('data',id,raw)},close(){if(!conn.open)return;conn.open=false;post('close',id);conn.emit('close')}};
-      wire(conn,'local');conn.open=true;conn.emit('open');return conn;
-    }
-    // Same-device tabs can play without WebRTC negotiation. This never transports
-    // packets between devices; internet guests use the WebRTC route below.
-    if(typeof window.BroadcastChannel==='function'){
-      try{
-        channel=new window.BroadcastChannel(PREFIX+room);
-        channel.onmessage=({data:m})=>{
-          if(closed||!m||m.version!==VERSION||m.to!==localId||typeof m.from!=='string'||m.from===localId)return;
-          if(host&&m.kind==='probe'&&ready&&m.from.startsWith('local-')&&!peers.has(m.from)&&peers.size<6){localConnection(m.from);post('accept',m.from);return}
-          if(!host&&m.kind==='accept'&&m.from==='local-host'&&!ready&&!peer){localChosen=true;clearTimeout(localTimer);localConnection('local-host');return}
-          const conn=peers.get(m.from);if(!conn||typeof conn.emit!=='function')return;
-          if(m.kind==='data')conn.emit('data',m.data);else if(m.kind==='close'){conn.open=false;conn.emit('close')}
-        };
-      }catch{channel=null}
-    }
-    timeout=setTimeout(()=>failure(host?'Could not reach the lobby signaling service. Try again.':signaled?'The invite was submitted, but a peer connection could not be established. Check your network or try Wi-Fi.':'Could not reach the lobby signaling service. Check the code and your connection.'),35000);
-    function startPeer(){
-      if(closed||localChosen)return;
-      library().then(Peer=>{
-        if(closed||localChosen)return;
-        if(!window.RTCPeerConnection){failure('This browser does not support peer-to-peer multiplayer.');return}
-        peer=host?new Peer(PREFIX+room,{debug:1}):new Peer({debug:1});
-        peer.on('open',()=>{if(closed)return;if(host){ready=true;clearTimeout(timeout);hooks.ready()}else{signaled=true;hooks.warning?.('Lobby code submitted. Negotiating the encrypted peer connection…');try{link=peer.connect(PREFIX+room,{reliable:true,metadata:{version:VERSION}});wire(link)}catch{failure('Could not establish a peer connection. Try again.')}}});
-        peer.on('connection',conn=>{if(!host||closed||peers.size>=6){conn.close();return}wire(conn)});
-        peer.on('error',e=>{if(closed)return;if(host&&ready&&e.type!=='unavailable-id'){hooks.warning?.('Signaling problem. Existing connections may still work.');return}failure(e.type==='peer-unavailable'?'Lobby not found. Check the code and make sure the host is online.':e.type==='unavailable-id'?'Lobby code is already in use. Create a new lobby.':'Multiplayer connection failed. Try another network or try again.')});
-        peer.on('disconnected',()=>{if(!closed&&peer&&!peer.destroyed){try{peer.reconnect()}catch{}hooks.warning?.('Signaling connection interrupted.')}});
-      }).catch(e=>failure(e.message||'Multiplayer could not connect.'));
-    }
-    if(!host&&channel){post('probe','local-host');localTimer=setTimeout(startPeer,650)}else startPeer();
+    timer=setInterval(monitor,500);
+    Promise.all([library(),topic(room)]).then(([sdk,roomTopic])=>{
+      if(closed)return;
+      client=sdk.createClient(URL,KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},realtime:{params:{eventsPerSecond:15}}});
+      channel=client.channel(roomTopic,{config:{broadcast:{self:false,ack:false},private:false}});
+      channel.on('broadcast',{event:'lantern-packet'},receive).subscribe((status,error)=>{
+        if(closed)return;
+        if(status==='SUBSCRIBED'){
+          const reconnect=ready&&!subscribed;subscribed=true;missed=0;
+          if(host){connectionDeadline=0;if(!ready){ready=true;hooks.ready()}else if(reconnect)warn('Online connection restored.')}
+          else if(!ready){connectionDeadline=Date.now()+12000;warn('Connected to multiplayer server. Looking for the host…');lastProbe=Date.now();post('probe','*')}
+          else{connectionDeadline=0;lastHost=Date.now();post('ping',hostId);if(reconnect)warn('Online connection restored.')}
+        }else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){
+          if(subscribed||!connectionDeadline)connectionDeadline=Date.now()+15000;
+          subscribed=false;warn('Connecting to multiplayer server…');
+          if(error)console.warn('Lantern multiplayer channel:',error.message||status)
+        }
+      });
+    }).catch(e=>failure(e.message||'Online multiplayer could not connect.'));
     return api;
   }
   window.LanternNet={create:(hooks,room=code())=>session(true,room,hooks),join:(room,hooks)=>session(false,normalize(room),hooks),normalize,valid,code};
