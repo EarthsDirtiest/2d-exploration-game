@@ -30,3 +30,10 @@ Automated rendering tests exercise the real game JavaScript using simulated DOM 
 - Expanded puzzles and migrated solved legacy states. Changed unfinished puzzles restart under the new rules.
 - Increased boss health and attack pressure. The old final-boss regression test attempted to tank targeted attacks, which is no longer viable. It now moves to a safe arena position when the beam warning is visible and verifies the entire campaign still completes.
 - Added original audio assets and settings. Playback requires browser audio permission; device-specific audio, browser fullscreen and physical touch/controller behavior need manual verification.
+
+## 2026-12-30 — Controller stops responding (reported)
+
+- Identified a possible input lock: the controller waited for every button and both sticks to return to neutral before accepting any input. A held trigger or drifting stick could keep all controls locked indefinitely. The new controller snapshots initial button edges and arms each stick independently so one held control cannot block the others.
+- Mobile visible/standalone pages can use the controller even when the browser reports a false document focus state; hidden pages still suspend input. Desktop focus safety remains in place.
+- Added a Controller panel with detected-device status, input values, reset, temporary touch/keyboard fallback and an opt-in compatibility layout for unmapped standard-shaped devices.
+- Controller tests cover the reported failure modes, including recovery after an input API error. Exact hardware/browser confirmation is still required; the user has not yet identified the affected device.

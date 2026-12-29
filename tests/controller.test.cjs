@@ -72,3 +72,31 @@ get('journalButton').onclick();assert(get('panelContent').innerHTML.includes('CU
 get('pauseButton').onclick();get('audioPause').onclick();get('audio-music').value='20';get('audio-music').oninput();get('audioDone').onclick();assert.equal(JSON.parse(storage.get('lantern-wilds-audio-v1')).music,20);
 get('pauseButton').onclick();get('help').onclick();assert(get('panelContent').innerHTML.includes('Keyboard: WASD'));get('guideDone').onclick();assert.equal(t.getMode(),'play');
 console.log('PASS standard gamepad detection, dead zone, movement, dash, attack, potion, menus, shop, skills, runes, appearance/name editor, button edge handling, disconnect, resume, PlayStation prompts, keyboard/mouse fallback.');
+
+// Regression: connection must not wait indefinitely for unrelated controls to be neutral.
+pads=[];step();if(t.getMode()==='pause')t.closePanel();
+g.id='DualSense Wireless Controller';g.mapping='standard';g.axes=[0,0,.8,0];down(6);pads=[g];step();
+assert(t.pad.armed,'held trigger and right stick must not block button edges');assert(!t.pad.rightReady);
+press(9);assert.equal(t.getMode(),'pause','pause must work while unrelated controls are held');press(1);assert.equal(t.getMode(),'play');
+g.axes[0]=.9;step(3);assert(t.pad.x>.5,'movement must work with a held trigger and right-stick drift');g.axes[0]=0;
+down(2);step();assert(t.pad.attack,'attack should remain independent of other controls');up(2);up(6);g.axes[2]=0;step();assert(t.pad.rightReady);
+
+// A visible mobile browser or installed app can report document.hasFocus() false.
+env.navigator.maxTouchPoints=5;env.navigator.userAgent='Mozilla/5.0 (iPhone)';focused=false;step();g.axes[0]=.8;step();assert(t.pad.x>0,'visible mobile game still accepts controller');g.axes[0]=0;step();document.hidden=true;g.axes[0]=.8;step();assert.equal(t.pad.x,0,'hidden mobile page suspends controller');document.hidden=false;g.axes[0]=0;step();env.navigator.maxTouchPoints=0;focused=true;
+
+// Known standard-shaped controllers sometimes omit the mapping string.
+pads=[];step();if(t.getMode()==='pause')t.closePanel();g.mapping='';pads=[g];step();assert(get('game').classes.has('controller-connected'));press(9);assert.equal(t.getMode(),'pause');press(1);assert.equal(t.getMode(),'play');
+
+// Unknown layouts are not silently mapped. Offer a reversible compatibility mode.
+pads=[];step();if(t.getMode()==='pause')t.closePanel();g.id='Generic Gamepad';pads=[g];step();assert(!get('game').classes.has('controller-connected'));assert(!t.pad.active);
+get('pauseButton').onclick();get('controllerPause').onclick();step();assert(get('padStatus').textContent.includes('layout is not supported'));
+get('controllerMapping').onclick();step();assert(get('game').classes.has('controller-connected'));assert(get('padStatus').textContent.includes('compatibility layout'));
+get('controllerToggle').onclick();step();assert(!get('game').classes.has('controller-connected'));assert(!get('game').classes.has('gamepad-active'));assert(get('padStatus').textContent.includes('disabled'));
+get('controllerReset').onclick();step();assert(get('game').classes.has('controller-connected'));assert(get('padStatus').textContent.includes('Connected'));
+get('controllerDone').onclick();assert.equal(t.getMode(),'play');
+
+// An API read error must release inputs and restore touch instead of trapping the player.
+g.axes[0]=.8;step();assert(t.pad.x>0);env.navigator.getGamepads=()=>{throw Error('unavailable')};step();assert.equal(t.pad.x,0);assert(!get('game').classes.has('controller-connected'));
+g.axes=[0,0,0,0];env.navigator.getGamepads=()=>pads;step();press(9);assert.equal(t.getMode(),'pause');press(1);assert.equal(t.getMode(),'play');
+
+console.log('PASS controller regression: stuck controls, mobile focus, background safety, missing mapping, input reset, touch override and transient API recovery.');

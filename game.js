@@ -406,10 +406,10 @@ async function toggleFullscreen(from='title'){
 }
 function pause(){
  if(mode!=='play')return;
- openPanel('Paused','JOURNEY PAUSED','<p>Your journey saves automatically.</p><div class="panel-actions"><button id="resume" class="primary">Resume journey <span>→</span></button><button id="help" class="secondary">How to play</button><button id="fullscreenPause" class="secondary">Toggle fullscreen</button><button id="touchPause" class="secondary">Touch controls</button><button id="audioPause" class="secondary">Audio settings</button><button id="customizePause" class="secondary">Customize character</button><button id="title" class="secondary">Return to title</button></div>','play','pause');
- $('resume').onclick=closePanel;$('help').onclick=()=>showGuide('play');$('fullscreenPause').onclick=()=>toggleFullscreen('play');$('touchPause').onclick=()=>showTouchEditor('play');$('audioPause').onclick=()=>showAudioSettings('play');$('customizePause').onclick=()=>showCustomization('play');$('title').onclick=()=>{save();$('continue').hidden=!readSave();setMode('title')};
+ openPanel('Paused','JOURNEY PAUSED','<p>Your journey saves automatically.</p><div class="panel-actions"><button id="resume" class="primary">Resume journey <span>→</span></button><button id="help" class="secondary">How to play</button><button id="fullscreenPause" class="secondary">Toggle fullscreen</button><button id="touchPause" class="secondary">Touch controls</button><button id="audioPause" class="secondary">Audio settings</button><button id="controllerPause" class="secondary">Controller</button><button id="customizePause" class="secondary">Customize character</button><button id="title" class="secondary">Return to title</button></div>','play','pause');
+ $('resume').onclick=closePanel;$('help').onclick=()=>showGuide('play');$('fullscreenPause').onclick=()=>toggleFullscreen('play');$('touchPause').onclick=()=>showTouchEditor('play');$('audioPause').onclick=()=>showAudioSettings('play');$('controllerPause').onclick=()=>showControllerSettings('play');$('customizePause').onclick=()=>showCustomization('play');$('title').onclick=()=>{save();$('continue').hidden=!readSave();setMode('title')};
 }
-$('titleHelp').onclick=()=>showGuide('title');$('titleFullscreen').onclick=()=>toggleFullscreen('title');$('titleTouch').onclick=()=>showTouchEditor('title');$('titleAudio').onclick=()=>showAudioSettings('title');
+$('titleHelp').onclick=()=>showGuide('title');$('titleFullscreen').onclick=()=>toggleFullscreen('title');$('titleTouch').onclick=()=>showTouchEditor('title');$('titleAudio').onclick=()=>showAudioSettings('title');$('titleController').onclick=()=>showControllerSettings('title');
 
 function nearbyPrompt(p){
  if(p.type==='bossSeal')return 'Cleanse tidal seal';if(p.type==='eclipseBrazier')return 'Kindle with Flameward';if(p.type==='mechanism')return hasAbility(PUZZLES[p.puzzle].ability)?'Use '+ABILITIES[PUZZLES[p.puzzle].ability].name+' · '+p.name:'Inspect '+p.name;
@@ -1124,7 +1124,7 @@ function damageActor(a,amount){if(a===player)damagePlayer(amount)}
 function poisonActor(a){if(a===player&&hurtCooldown<=0&&dashTimer<=0){poisonTimer=4;poisonTick=1}}
 
 // Standard Gamepad API (Xbox/Steam Deck and PlayStation layouts). Keyboard and touch stay independent.
-const pad={index:null,id:'',previous:[],x:0,y:0,attack:false,armed:false,attackBlocked:true,active:false,focusId:'',focusEl:null,repeatDir:'',repeatTime:0,labels:null};
+const pad={index:null,id:'',previous:[],x:0,y:0,attack:false,armed:false,leftReady:false,rightReady:false,attackBlocked:true,active:false,enabled:true,allowUnmapped:false,connected:false,diagnostic:'',device:null,focusId:'',focusEl:null,repeatDir:'',repeatTime:0,labels:null};
 const PAD_XBOX={a:'A',b:'B',x:'X',y:'Y',lb:'LB',rb:'RB',lt:'LT',rt:'RT',start:'Menu'};
 const PAD_PS={a:'×',b:'○',x:'□',y:'△',lb:'L1',rb:'R1',lt:'L2',rt:'R2',start:'Options'};
 const PAD_DEADZONE=.20;
@@ -1134,11 +1134,33 @@ function stickVector(rawX,rawY){
  const magnitude=(Math.min(1,n)-PAD_DEADZONE)/(1-PAD_DEADZONE);
  return {x:x/n*magnitude,y:y/n*magnitude};
 }
-function gamepadButtons(g){return Array.from({length:17},(_,i)=>!!(g.buttons[i]?.pressed||g.buttons[i]?.value>.55))}
-function gamepadLabel(g){return /playstation|dualshock|dualsense|wireless controller|054c|sony/i.test(g.id)&&!/xbox/i.test(g.id)?PAD_PS:PAD_XBOX}
+function gamepadButtons(g){return Array.from({length:17},(_,i)=>{const b=g.buttons?.[i];return typeof b==='number'?b>.55:!!(b?.pressed||b?.value>.55)})}
+function padAxes(g,index){return stickVector(g.axes?.[index],g.axes?.[index+1])}
+function padShape(g){return (g.axes?.length||0)>=4&&(g.buttons?.length||0)>=16}
+function compatiblePad(g){return g.mapping==='standard'||(!g.mapping&&padShape(g)&&(pad.allowUnmapped||/xbox|xinput|dualshock|dualsense|playstation|wireless controller|054c|045e|steam virtual gamepad/i.test(g.id||'')))}
+function getPads(){const getter=navigator.getGamepads||navigator.webkitGetGamepads;if(typeof getter!=='function')return null;return Array.from(getter.call(navigator)||[]).filter(g=>g&&g.connected!==false)}
+function mobilePadFocus(){return Number(navigator.maxTouchPoints||0)>0&&(/iPhone|iPad|iPod|Android|Macintosh/i.test(navigator.userAgent||'')||window.matchMedia?.('(pointer: coarse)')?.matches)}
+function updatePadConnected(connected){if(pad.connected===connected)return;pad.connected=connected;$('game').classList[connected?'add':'remove']('controller-connected');if(connected){resetStick();attackHeld=false}}
+function showPadStatus(message,device=null,buttons=[],left={x:0,y:0},right={x:0,y:0}){
+ pad.diagnostic=message;pad.device=device;
+ if(mode!=='controller-settings')return;
+ const name=device?String(device.id||'Unnamed controller'):'None';
+ const input=device?(buttons.flatMap((v,i)=>v?[i]:[]).join(', ')||'none')+' · Left '+left.x.toFixed(2)+', '+left.y.toFixed(2)+' · Right '+right.x.toFixed(2)+', '+right.y.toFixed(2):'—';
+ for(const [id,value] of [['padStatus',message],['padDevice',name],['padInput',input]]){const el=document.getElementById(id);if(el&&el.textContent!==value)el.textContent=value}
+}
+function showControllerSettings(from='title'){
+ openPanel('Controller','SETTINGS','<p>Connect your controller with Bluetooth or USB, then press and release a button. Test your sticks and buttons below.</p><div class="puzzle-instruction"><b>Connection</b><p id="padStatus">Checking…</p><p id="padDevice"></p><p id="padInput" class="note"></p></div><div class="panel-actions"><button class="primary" id="controllerDone">Done</button><button class="secondary" id="controllerReset">Reconnect / reset inputs</button><button class="secondary" id="controllerToggle"></button><button class="secondary" id="controllerMapping"></button></div><p class="note">Only enable the fallback layout if your controller is detected without a standard mapping. Its button labels may differ. You can disable controller input to restore touch controls.</p>',from,'controller-settings');
+ const refresh=()=>{$('controllerToggle').textContent=pad.enabled?'Use touch / keyboard instead':'Enable controller';$('controllerMapping').textContent=pad.allowUnmapped?'Fallback mapping: On':'Fallback mapping: Off'};
+ $('controllerDone').onclick=closePanel;
+ $('controllerReset').onclick=()=>{pad.enabled=true;suspendPad();pad.index=null;pad.id='';pad.previous=[];setPadPrompts(false);refresh()};
+ $('controllerToggle').onclick=()=>{pad.enabled=!pad.enabled;suspendPad();pad.index=null;pad.id='';pad.previous=[];setPadPrompts(false);updatePadConnected(false);refresh()};
+ $('controllerMapping').onclick=()=>{pad.allowUnmapped=!pad.allowUnmapped;suspendPad();pad.index=null;pad.id='';pad.previous=[];setPadPrompts(false);updatePadConnected(false);refresh()};
+ refresh();showPadStatus(pad.diagnostic||'Press and release a controller button.',pad.device);
+}
+function gamepadLabel(g){return /playstation|dualshock|dualsense|wireless controller|054c|sony/i.test(g.id||'')&&!/xbox/i.test(g.id||'')?PAD_PS:PAD_XBOX}
 function clearPadFocus(){if(pad.focusEl)pad.focusEl.classList.remove('pad-focus');pad.focusEl=null;pad.focusId=''}
 function clearPadActions(){pad.x=pad.y=0;pad.attack=false;pad.attackBlocked=true;pad.repeatDir='';pad.repeatTime=0;clearPadFocus()}
-function suspendPad(){clearPadActions();pad.armed=false}
+function suspendPad(){clearPadActions();pad.armed=false;pad.leftReady=false;pad.rightReady=false}
 function setPadPrompts(active,labels=PAD_XBOX){
  if(pad.active===active&&pad.labels===labels)return;
  pad.active=active;pad.labels=labels;
@@ -1159,8 +1181,8 @@ function menuOptions(){
 function focusPad(el,scroll=true){
  if(!el)return;
  if(pad.focusEl&&pad.focusEl!==el)pad.focusEl.classList.remove('pad-focus');
- pad.focusEl=el;pad.focusId=el.id;el.classList.add('pad-focus');el.focus({preventScroll:true});
- if(scroll)el.scrollIntoView({block:'nearest',inline:'nearest'});
+ pad.focusEl=el;pad.focusId=el.id;el.classList.add('pad-focus');try{el.focus({preventScroll:true})}catch{try{el.focus()}catch{}}
+ if(scroll)try{el.scrollIntoView({block:'nearest',inline:'nearest'})}catch{}
 }
 function ensurePadFocus(){
  const list=menuOptions();
@@ -1223,25 +1245,38 @@ function selectPadFocus(){
 }
 function padBack(){if(padKeyboardOpen()){closePadName();return}if(mode!=='title')closePanel()}
 function pollGamepad(dt){
- if(typeof navigator==='undefined'||typeof navigator.getGamepads!=='function')return;
- if(document.hidden||(typeof document.hasFocus==='function'&&!document.hasFocus())){suspendPad();return}
- let available;try{available=Array.from(navigator.getGamepads()||[]).filter(g=>g&&g.connected!==false&&g.mapping==='standard')}catch{suspendPad();return}
- $('game').classList[available.length?'add':'remove']('controller-connected');
- if(available.length){if(joy.id!==null)resetStick();attackHeld=false;}
+ if(typeof navigator==='undefined')return;
+ if(!pad.enabled){showPadStatus('Controller input disabled. Touch and keyboard are available.');return}
+ if(document.hidden){suspendPad();return}
+ let detected;
+ try{detected=getPads()}catch{suspendPad();setPadPrompts(false);updatePadConnected(false);showPadStatus('Browser could not read the controller. Reconnect or reopen the page.');return}
+ if(detected===null){suspendPad();setPadPrompts(false);updatePadConnected(false);showPadStatus('This browser does not expose the Gamepad API.');return}
+ let available=detected.filter(compatiblePad);
+ updatePadConnected(available.length>0);
+ // Safari and mobile standalone web apps can report document.hasFocus() as false
+ // even when visible and receiving controller input. Visibility remains authoritative there.
+ if(!mobilePadFocus()&&typeof document.hasFocus==='function'&&!document.hasFocus()){suspendPad();showPadStatus('Focus the game window to resume controller input.',available[0]||detected[0]);return}
  let g=available.find(g=>g.index===pad.index&&g.id===pad.id);
- if(!pad.active){const engaging=available.find(p=>gamepadButtons(p).some(Boolean)||Math.hypot(...Object.values(stickVector(p.axes[0],p.axes[1])))>.35);if(engaging&&engaging!==g){g=null;available=[engaging,...available.filter(p=>p!==engaging)]}}
+ if(!pad.active){const engaging=available.find(p=>gamepadButtons(p).some(Boolean)||Math.hypot(...Object.values(padAxes(p,0)))>.35);if(engaging&&engaging!==g){g=null;available=[engaging,...available.filter(p=>p!==engaging)]}}
  if(!g){
   const wasActive=pad.active;
-  if(pad.index!==null){suspendPad();pad.previous=[];pad.index=null;pad.id='';if(wasActive){setPadPrompts(false);if(mode==='play')pause()}}
-  g=available[0];if(!g)return;pad.index=g.index;pad.id=g.id;pad.previous=gamepadButtons(g);pad.armed=false;
+  if(pad.index!==null){suspendPad();pad.previous=[];pad.index=null;pad.id='';if(wasActive){setPadPrompts(false);if(!available.length&&mode==='play')pause()}}
+  g=available[0];
+  if(!g){showPadStatus(detected.length?'Controller detected, but its layout is not supported. Try the fallback layout if it has two sticks and standard buttons.':'No controller detected. Press a button on the paired controller.',detected[0]);return}
+  pad.index=g.index;pad.id=g.id;pad.armed=false;
  }
- const buttons=gamepadButtons(g),left=stickVector(g.axes[0],g.axes[1]),right=stickVector(g.axes[2],g.axes[3]);
+ const buttons=gamepadButtons(g),rawLeft=padAxes(g,0),rawRight=padAxes(g,2);
+ const leftNeutral=Math.hypot(rawLeft.x,rawLeft.y)<=.08,rightNeutral=Math.hypot(rawRight.x,rawRight.y)<=.08;
+ showPadStatus(g.mapping==='standard'?'Connected · standard layout':'Connected · compatibility layout',g,buttons,rawLeft,rawRight);
  if(!pad.armed){
-  pad.previous=buttons;
-  if(buttons.some(Boolean)||left.x||left.y||right.x||right.y){setPadPrompts(true,gamepadLabel(g));if(mode!=='play')ensurePadFocus()}
-  if(!buttons.some(Boolean)&&!Math.hypot(left.x,left.y)&&!Math.hypot(right.x,right.y)){pad.armed=true;pad.attackBlocked=false}
+  // Establish button edges immediately without firing a held button at connection.
+  // A held trigger or drifting stick must never block OTHER controls.
+  pad.previous=buttons;pad.armed=true;pad.attackBlocked=buttons[2];pad.leftReady=leftNeutral;pad.rightReady=rightNeutral;
+  if(buttons.some(Boolean)||!leftNeutral||!rightNeutral){setPadPrompts(true,gamepadLabel(g));if(mode!=='play')ensurePadFocus()}
   return;
  }
+ if(leftNeutral)pad.leftReady=true;if(rightNeutral)pad.rightReady=true;
+ const left=pad.leftReady&&!leftNeutral?rawLeft:{x:0,y:0},right=pad.rightReady&&!rightNeutral?rawRight:{x:0,y:0};
  const pressed=i=>buttons[i]&&!pad.previous[i];
  const dpx=Number(buttons[15])-Number(buttons[14]),dpy=Number(buttons[13])-Number(buttons[12]);
  const moving=!!(dpx||dpy||left.x||left.y),activity=buttons.some(Boolean)||moving||right.x||right.y;
