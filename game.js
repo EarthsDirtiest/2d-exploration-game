@@ -180,8 +180,13 @@ const palettes={
 'Embergrove':{ground:['#897751','#8d7954','#927e56','#8a7958'],tree:['#654e3b','#a26446','#ce8b59'],grass:'#d1a26f'}
 };
 function inBox(x,y,b){return x>=b[0]&&y>=b[1]&&x<=b[2]&&y<=b[3]}
+function mainland(tx,ty){
+ // A single rugged landmass. Ridges and the central river divide its biomes; they are not ocean channels.
+ const phase=worldSeed*.00001,side=Math.max(0,7-Math.min(ty-5,105-ty)),end=Math.max(0,7-Math.min(tx-5,151-tx));
+ return tx>=5+.75*(1+Math.sin(ty*.38+phase))+side*.55&&tx<=151-.75*(1+Math.cos(ty*.39-phase))-side*.55&&ty>=5+.7*(1+Math.cos(tx*.29+phase))+end*.55&&ty<=105-.7*(1+Math.sin(tx*.30-phase))-end*.55;
+}
 function rawLand(tx,ty){
- if(scene==='overworld'){const wave=worldSeed*.00001;if(tx<5+.7*(1+Math.sin(ty*.41+wave))||tx>151-.7*(1+Math.cos(ty*.38-wave))||ty<5+.65*(1+Math.cos(tx*.31+wave))||ty>105-.65*(1+Math.sin(tx*.32-wave)))return false;return REGION_LAYOUT.some(r=>inBox(tx,ty,r.bounds))||GATES.some(g=>inBox(tx,ty,g.box));}
+ if(scene==='overworld')return mainland(tx,ty)&&(REGION_LAYOUT.some(r=>inBox(tx,ty,r.bounds))||GATES.some(g=>inBox(tx,ty,g.box)));
  // The dungeon is a real interior: entrance hall, puzzle chamber, narrow doorway and boss chamber.
  return inBox(tx,ty,[53,10,103,46])||inBox(tx,ty,[54,50,102,98])||inBox(tx,ty,[74,46,82,50]);
 }
@@ -264,22 +269,23 @@ function makeWorld(){
  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
   const px=x*TILE,py=y*TILE,wx=px+12,wy=py+12,n=rand(x,y),reg=regionAt(wx,wy),pal=worldPalette(reg),land=rawLand(x+.5,y+.5);
   let edge=false,shallow=false;
-  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!rawLand(x+.5+dx,y+.5+dy))edge=true;if(rawLand(x+.5+dx,y+.5+dy))shallow=true;}
-  const inland=scene==='overworld'&&x>=5&&x<151&&y>=5&&y<105,ground=scene!=='overworld'?(land?pal.ground[Math.floor(n*4)]:'#101b25'):!land&&inland?(x>=49&&x<53?'#666d63':x>=101&&x<105?'#4c7180':'#66596d'):land?(edge?['#b5b38a','#bcba91','#adae83'][Math.floor(n*3)]:pal.ground[Math.floor(n*4)]):(shallow?(worldStage===3?'#7b6c71':worldStage===2?'#567e90':'#53878a'):(worldStage===3?['#554c61','#5c5066','#615569','#594e62']:worldStage===2?['#294b68','#305670','#355d77','#305570']:['#2b5b6d','#2d6070','#326473','#305f6f'])[Math.floor(n*4)]);
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!(scene==='overworld'?mainland(x+.5+dx,y+.5+dy):rawLand(x+.5+dx,y+.5+dy)))edge=true;if(scene==='overworld'?mainland(x+.5+dx,y+.5+dy):rawLand(x+.5+dx,y+.5+dy))shallow=true;}
+  const inland=scene==='overworld'&&mainland(x+.5,y+.5),ridge=x>=49&&x<53||x>=105&&y>=31&&y<36,ground=scene!=='overworld'?(land?pal.ground[Math.floor(n*4)]:'#101b25'):!land&&inland?(ridge?(x<53?'#64705c':'#76646d'):'#4c8290'):land?(edge?['#b5b38a','#bcba91','#adae83'][Math.floor(n*3)]:pal.ground[Math.floor(n*4)]):(shallow?(worldStage===3?'#7b6c71':worldStage===2?'#567e90':'#53878a'):(worldStage===3?['#554c61','#5c5066','#615569','#594e62']:worldStage===2?['#294b68','#305670','#355d77','#305570']:['#2b5b6d','#2d6070','#326473','#305f6f'])[Math.floor(n*4)]);
   rect(t,px,py,TILE,TILE,ground);rect(bm,x*3,y*3,3,3,ground);
   if(scene!=='overworld'){if(land){rect(t,px,py,TILE,1,'#172a3438');rect(t,px,py,1,TILE,'#172a3438');if(n>.92)rect(t,px+5,py+5,4,2,'#bac2a77a')}continue}
-  if(!land){if(inland){if(x>=49&&x<53||x>=105&&y>=31&&y<36){rect(t,px+2,py+2,20,5,'#a1a39a');rect(t,px+4,py+14,16,6,'#4e585c')}else if(n<.48){rect(t,px+4,py+7,15,2,'#83a7ae');rect(t,px+7,py+15,13,1,'#426575')}}else if(n<.22){rect(t,px+3+Math.floor(rand(x,y,1)*10),py+7,10,1,'#93b7b344');rect(t,px+9,py+10,5,1,'#93b7b32a')}continue}
+  if(!land){if(inland){if(ridge){const dx=rand(x,y,7)*7-3,dy=rand(x,y,8)*6-3;poly(t,[[px-2,py+23],[px+11+dx,py+2+dy],[px+26,py+23]],x<53?'#445d52':'#554d60');poly(t,[[px+1,py+21],[px+11+dx,py+2+dy],[px+13,py+20]],x<53?'#9ca68b':'#a48e9b');rect(t,px+9+dx,py+6+dy,3,3,'#c7c4a8');rect(bm,x*3,y*3,3,3,x<53?'#89917b':'#a18c9a');if(n>.5)rect(bm,x*3+1,y*3,1,1,'#bfc4ab')}else{if(n<.67){rect(t,px+4,py+7,15,2,'#83b1b8');rect(t,px+7,py+15,13,1,'#426575')}rect(bm,x*3,y*3,3,3,'#6095a0')}}else if(n<.22){rect(t,px+3+Math.floor(rand(x,y,1)*10),py+7,10,1,'#93b7b344');rect(t,px+9,py+10,5,1,'#93b7b32a')}continue}
   if(edge){if(n>.6){rect(t,px+4,py+12,3,2,'#dcd0a2');rect(t,px+9,py+17,2,2,'#777e67')}continue}
   const rd=roadDistance(wx,wy),near=Math.min(...places.map(p=>Math.hypot(wx-p.x,wy-p.y)));
   if(n<.53){const gx=px+3+Math.floor(rand(x,y,2)*16),gy=py+4+Math.floor(rand(x,y,3)*16);rect(t,gx,gy,2,4,pal.grass);rect(t,gx-2,gy+2,2,2,pal.grass);rect(t,gx+3,gy+1,1,3,pal.grass)}
   if(n>.7){rect(t,px+5,py+5,2,1,'#e1dd9e87');rect(t,px+15,py+17,3,2,'#293f2936')}
-  if(scene==='overworld'&&rd>42&&near>80&&dist({x:wx,y:wy},sanctuary)>175&&GATES.every(g=>!inBox(wx/TILE,wy/TILE,[g.box[0]-2,g.box[1]-2,g.box[2]+2,g.box[3]+2]))){
+  if(scene==='overworld'&&rd>42&&near>80&&camps.every(p=>dist({x:wx,y:wy},p)>SAFE_RADIUS+12)&&dist({x:wx,y:wy},sanctuary)>175&&GATES.every(g=>!inBox(wx/TILE,wy/TILE,[g.box[0]-2,g.box[1]-2,g.box[2]+2,g.box[3]+2]))){
    const woodland=reg==='Drowned Vale'?.13:reg==='Crown of Ash'?.19:reg==='Eclipse Heights'?.1:.22;
    if(n<woodland){const obj={x:wx+Math.floor(rand(x,y,6)*12-6),y:wy+Math.floor(rand(x,y,7)*12-6),type:reg==='Frostcap Heights'?'pine':'tree',pal,seed:rand(x,y,8),size:Math.floor(10+rand(x,y,9)*8)};objects.push(obj);blockers.push({x:obj.x,y:obj.y,r:7});}
    else if(n>.945){const obj={x:wx,y:wy,type:'rock',size:5+Math.floor(rand(x,y,11)*7),seed:n};objects.push(obj);blockers.push({x:obj.x,y:obj.y,r:obj.size*.65});}
    else if(n>.87){objects.push({x:wx,y:wy,type:reg==='Drowned Vale'?'reeds':reg==='Crown of Ash'||reg==='Eclipse Heights'?'crystal':'flowers',seed:n,pal});}
   }
  }
+ if(scene==='overworld')for(const p of camps){ellipse(t,p.x,p.y+22,148,103,'#a7a47d44');ellipse(t,p.x,p.y+25,118,78,'#b5aa8655');ellipse(t,p.x,p.y+25,84,54,'#b5aa8633');}
  for(const r of routes){line(t,r,'#3b5c4868',38);line(t,r,'#ad9c718d',31);line(t,r,'#c0ab7c',21);line(t,r,'#cdb78b',9);line(bm,r.map(p=>({x:p.x/TILE*3,y:p.y/TILE*3})),'#beb28a',1)}
  for(let i=0;i<2800;i++){const x=Math.floor(rand(i,72)*W),y=Math.floor(rand(i,21)*H),rd=roadDistance(x,y);if(rd<11&&landAt(x,y)){rect(t,x,y,2+Math.floor(rand(i,5)*3),1,'#81795770')}}
  if(scene!=='overworld'){ellipse(t,sanctuary.x,sanctuary.y,160,144,'#4d62615c');ellipse(t,sanctuary.x,sanctuary.y,143,128,'#85958b70');ellipse(t,sanctuary.x,sanctuary.y,125,110,'#667e735b');
@@ -426,16 +432,16 @@ function showBossBriefing(begin){
 
 function drawMap(ctx,big=false){
  const w=ctx.canvas.width,h=ctx.canvas.height;const sx=w/W,sy=h/H;ctx.imageSmoothingEnabled=false;ctx.drawImage(baseMap,0,0,w,h);
- for(let yy=0;yy<FH;yy++)for(let xx=0;xx<FW;xx++)if(!state.fog[yy*FW+xx])rect(ctx,xx*FOG*TILE*sx,yy*FOG*TILE*sy,Math.ceil(FOG*TILE*sx)+1,Math.ceil(FOG*TILE*sy)+1,'#081e2b9a');
+ ctx.beginPath();for(let yy=0;yy<FH;yy++)for(let xx=0;xx<FW;xx++)if(!state.fog[yy*FW+xx])ctx.rect(xx*FOG*TILE*sx,yy*FOG*TILE*sy,FOG*TILE*sx,FOG*TILE*sy);ctx.fillStyle='#081e2b73';ctx.fill();
  const visible=p=>state.fog[Math.floor(p.y/(FOG*TILE))*FW+Math.floor(p.x/(FOG*TILE))];
- if(scene==='overworld'&&big){for(let i=0;i<4;i++){const b=REGION_LAYOUT[i].bounds,x=(b[0]+b[2])/2*TILE*sx,y=(b[1]+3)*TILE*sy;ctx.font='bold 14px Georgia';ctx.fillStyle=i+1>progressStage()?'#9eb1b5':'#e5d9bb';ctx.textAlign='center';ctx.fillText(CHAPTERS[i].name,x,y);ctx.font='10px system-ui';ctx.fillText(i+1>progressStage()?'LOCKED':i<3&&hasLantern(i+1)?'LANTERN LIT':'REGION '+(i+1),x,y+13)}}
- for(const g of gates){const b=g.box.map(n=>n*TILE);rect(ctx,b[0]*sx,b[1]*sy,Math.max(3,(b[2]-b[0])*sx),Math.max(3,(b[3]-b[1])*sy),gateOpen(g)?'#7bd0ad':'#d18a78')}
+ if(scene==='overworld'&&big){for(let i=0;i<4;i++){const b=REGION_LAYOUT[i].bounds,x=(b[0]+b[2])/2*TILE*sx,y=(b[1]+3)*TILE*sy;ctx.font='bold 19px Georgia';ctx.fillStyle=i+1>progressStage()?'#bccace':'#f3e5c4';ctx.textAlign='center';ctx.fillText(CHAPTERS[i].name,x,y);ctx.font='bold 11px system-ui';ctx.fillText(i+1>progressStage()?'LOCKED':i<3&&hasLantern(i+1)?'LANTERN LIT':'REGION '+(i+1),x,y+17)}}
+ for(const g of gates){const b=g.box.map(n=>n*TILE);rect(ctx,b[0]*sx,b[1]*sy,Math.max(3,(b[2]-b[0])*sx),Math.max(3,(b[3]-b[1])*sy),gateOpen(g)?'#7bd0ad':'#d18a78');if(big){const x=(b[0]+b[2])/2*sx,y=(b[1]+b[3])/2*sy;ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.strokeStyle='#17282d';ctx.lineWidth=3;ctx.strokeText(gateOpen(g)?'OPEN':'LOCKED',x,y+4);ctx.fillStyle='#f7e7c7';ctx.fillText(gateOpen(g)?'OPEN':'LOCKED',x,y+4)}}
  for(const p of places){if(['cache','clue','secret','crate'].includes(p.type)&&!visible(p))continue;if(p.type==='crate'&&state.opened.includes(p.id)||p.type==='cache'&&state.found.includes(p.id)||p.type==='secret'&&state.opened.includes(p.id))continue;
-  if(p.type==='gate'||p.type==='door')continue;const x=p.x*sx,y=p.y*sy,r=big?5:3;
+  if(p.type==='gate'||p.type==='door')continue;const x=p.x*sx,y=p.y*sy,r=big?6:3;
   if(['entrance','relic','sanctuary','exit'].includes(p.type)){const lit=p.type==='relic'&&hasLantern(p.stage)||p.type==='entrance'&&p.stage<=3&&hasLantern(p.stage)||p.type==='entrance'&&p.stage===4&&state.win;poly(ctx,[[x,y-r],[x+r,y],[x,y+r],[x-r,y]],lit?'#f4cb76':p.type==='exit'?'#9fdcc7':'#d6c6e7');}
   else if(['camp','shop','fortune','crate','cache','secret'].includes(p.type)){rect(ctx,x-r/2,y-r/2,r,r,p.type==='camp'?'#a6efaa':p.type==='secret'?'#aa99ee':'#e6bb7c')}
   else if(['mechanism','mentor','quest'].includes(p.type)){circle(ctx,x,y,r,p.type==='mentor'||p.type==='quest'?'#ffeb9b':state.puzzles[p.puzzle].done?'#91dbb1':'#cbd5e0')}
-  if(big&&(['camp','entrance','relic','mentor','quest','exit'].includes(p.type)||p.type==='mechanism'&&(scene!=='overworld'||p.stage===progressStage()))){ctx.font='11px Georgia';ctx.textAlign='center';ctx.fillStyle='#eee1b7';ctx.fillText(p.type==='camp'?'Camp':p.name,x,y+12)}
+  if(big&&(['camp','entrance','relic','mentor','exit'].includes(p.type)||p.type==='quest'&&visible(p)||p.type==='mechanism'&&(scene!=='overworld'||p.stage===progressStage()))){ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.strokeStyle='#152a30';ctx.lineWidth=3;const label=p.type==='camp'?'Camp':p.name;const yy=y+(p.type==='camp'?-9:16);ctx.strokeText(label,x,yy);ctx.fillStyle='#f8efd2';ctx.fillText(label,x,yy)}
  }
  if(boss&&state.bossActive){circle(ctx,boss.x*sx,boss.y*sy,big?5:3,boss.shield?'#bbdcf4':'#ec827b');for(const q of boss.seals||[])if(!q.done)circle(ctx,q.x*sx,q.y*sy,big?4:2,'#90e9f4');if(boss.shield==='eclipse'&&boss.brazier)circle(ctx,boss.brazier.x*sx,boss.brazier.y*sy,big?5:3,'#ffb96a')}
  circle(ctx,player.x*sx,player.y*sy,big?5:3,'#f7d58a');circle(ctx,player.x*sx,player.y*sy,big?2:1,'#fff6d8');
