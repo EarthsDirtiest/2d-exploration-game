@@ -98,3 +98,19 @@
 /* The connected-world campaign */
 .puzzle-info{padding:14px;border:1px solid #aebd8d85;background:#1a3033;color:#f6dfa4;font:600 14px/1.5 system-ui;margin:16px 0}.objective p{font-size:15px;line-height:1.35}.mapcaption #mapIsland{max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.world-map{max-height:58vh;object-fit:contain;background:#101b22}.boss-hud{z-index:3}.title-panel .intro{max-width:430px}.title-panel .controls-note{line-height:1.5}.victory-stats b{font-size:clamp(17px,3vw,26px)}
 @media(max-width:680px){.objective p{font-size:13px;margin:6px 0 8px}.objective{padding:10px 11px}.mapcaption #mapIsland{max-width:86px}.world-map{max-height:46vh}}
+
+/* Controller prompts and a persistent high-contrast selection marker. */
+.gamepad-active .pad-focus{outline:3px solid #ffe4a3!important;outline-offset:3px;box-shadow:0 0 0 5px #132a2c,0 0 20px #f6d27c55;scroll-margin:20px}
+.gamepad-active #touch{display:none!important}
+.gamepad-active #hint{display:block;max-width:calc(100% - 24px);width:max-content;white-space:normal;text-align:center;line-height:1.55}
+.gamepad-active .toolbar kbd{display:inline-block}
+.gamepad-active #near{bottom:15%}
+.pad-panel-hint{display:none}
+.gamepad-active .pad-panel-hint{display:block;position:sticky;bottom:-26px;margin:18px -26px -26px;padding:12px 26px;background:#102426f5;border-top:1px solid #9cac9160;color:#e3cb91;font:11px/1.5 system-ui;text-align:center;z-index:5;pointer-events:none}
+.pad-name-keyboard{margin:18px 0;padding:14px;border:1px solid #aebd8d85;background:#142b2e}
+.pad-name-keyboard output{display:block;min-height:36px;margin-bottom:12px;padding:8px 12px;color:#f2d89e;background:#0d2024;border:1px solid #7e9c88;font:18px system-ui}
+.pad-name-keys{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:7px}
+.pad-name-keyboard button{min-height:36px;background:#263f3e;border:1px solid #a1af9c80;border-radius:4px;font:14px system-ui;color:#efdfb9}
+.pad-name-actions{display:grid;grid-template-columns:1fr 1.5fr 1fr 1fr;gap:7px;margin-top:12px}
+@media(max-width:680px){.gamepad-active .pad-panel-hint{bottom:-17px;margin:14px -17px -17px;padding:8px 13px}.gamepad-active .toolbar{max-width:160px}.gamepad-active #hint{font-size:9px;padding:5px 8px}.pad-name-keys{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.gamepad-active .panel{scroll-padding-bottom:54px}

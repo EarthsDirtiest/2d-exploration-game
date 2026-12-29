@@ -6,18 +6,22 @@ An original single-player, top-down 2D exploration action RPG. Explore one conne
 
 ## Controls
 
-| Action | Keyboard | Touch |
-| --- | --- | --- |
-| Move | WASD / arrows | Joystick |
-| Attack | Space / click | Attack |
-| Interact | E | Interact |
-| Dodge | Shift | Dash |
-| Drink potion | Q | Heal |
-| Inventory | I | Inventory button |
-| Skill tree and runes | K | Progress |
-| Map | M | Map |
-| Journal / keeper arts | J | Journal |
-| Pause / close panel | Esc | Pause / close |
+| Action | Keyboard | Touch | Xbox / Steam Deck | PlayStation |
+| --- | --- | --- | --- | --- |
+| Move | WASD / arrows | Joystick | Left stick / D-pad | Left stick / D-pad |
+| Attack (hold to repeat) | Space / click | Attack | X | Square |
+| Interact | E | Interact | A | Cross |
+| Dodge | Shift | Dash | B | Circle |
+| Drink potion | Q | Heal | Y | Triangle |
+| Inventory | I | Inventory button | RB | R1 |
+| Skill tree and runes | K | Progress | RT | R2 |
+| Map | M | Map | LB / View | L1 / Create |
+| Journal / keeper arts | J | Journal | LT | L2 |
+| Pause / close panel | Esc | Pause / close | Menu / B | Options / Circle |
+| Navigate menus | Mouse / Tab | Tap | Stick / D-pad, A to select | Stick / D-pad, Cross to select |
+| Scroll long panels | Mouse wheel | Swipe | Right stick | Right stick |
+
+Controller support uses the browser's standard Gamepad API. Connect a compatible controller by USB or Bluetooth, open the game in a focused browser tab, then press and release a controller button. The first press may only expose the device to the browser. Controls and interaction prompts switch automatically with the active input. In the character editor, left/right changes a focused appearance selector; select the name field to open a controller-operated keyboard. Disconnecting an active controller pauses the game. A controller needs to be exposed by the browser with the standard mapping; uncommon non-standard devices may need an OS or Steam Input mapping. No multiplayer services are used.
 
 ## The campaign
 

@@ -342,7 +342,7 @@ function resize(){ww=innerWidth;hh=innerHeight;dpr=Math.min(devicePixelRatio||1,
 window.addEventListener('resize',resize);resize();
 load(saved||newState());
 $('continue').hidden=!saved;try{$('legacyNotice').hidden=!!saved||!localStorage.getItem('lantern-wilds-v1')}catch{}
-function setMode(m){mode=m;keys.clear();attackHeld=false;resetStick();$('hud').hidden=m==='title'||m==='customize'&&returnMode==='title';$('overlay').hidden=m==='play';$('titlePanel').hidden=m!=='title';$('panel').hidden=m==='title'||m==='play';if(m!=='play')$('near').hidden=true}
+function setMode(m){mode=m;clearPadActions();keys.clear();attackHeld=false;resetStick();$('hud').hidden=m==='title'||m==='customize'&&returnMode==='title';$('overlay').hidden=m==='play';$('titlePanel').hidden=m!=='title';$('panel').hidden=m==='title'||m==='play';if(m!=='play')$('near').hidden=true}
 function start(s){$('legacyNotice').hidden=true;load(s);setMode('play');save();if(state.win){showVictory()}else if(!state.introSeen){state.introSeen=true;save();showChapterIntro()}else toast(sceneName()+' · '+objectiveText());}
 $('start').onclick=()=>{if(saved){openPanel('Start a new journey?','A NEW BEGINNING','<p>Your current journey will be replaced only if you confirm.</p><div class="panel-actions"><button class="primary" id="confirmNew">Start new journey <span>→</span></button><button class="secondary" id="cancelNew">Keep current journey</button></div>','title');$('confirmNew').onclick=()=>start(newState());$('cancelNew').onclick=()=>setMode('title');}else start(newState())};
 $('continue').onclick=()=>start(saved);
@@ -386,7 +386,7 @@ function closePanel(){setMode(returnMode);document.activeElement?.blur();if(mode
 $('close').onclick=closePanel;
 function showMap(){if(mode!=='play')return;openPanel(sceneName(),'EXPLORER’S MAP','<canvas id="bigMap" class="world-map" width="780" height="550" aria-label="Map of '+sceneName()+'"></canvas><div class="map-legend"><span>● You</span><span>◆ Dungeon / lantern</span><span>■ Camp / shop</span><span>✦ Mechanism / keeper</span><span>▰ Locked gate</span></div><p class="note">'+(scene==='overworld'?'Explore the paths and discover each region. Gate symbols show open and locked passages. Return after learning new abilities to uncover hidden caches.':'The guardian door opens only after solving the chamber puzzle. The exit leads back to the same overworld entrance.')+' World seed: '+state.seed+'.</p>','play','map');drawMap($('bigMap').getContext('2d'),true)}
 function showJournal(){if(mode!=='play')return;const skills=Object.entries(ABILITIES).map(([id,a])=>'<div class="journal-entry'+(hasAbility(id)?'':' locked')+'"><div class="journal-icon">'+(hasAbility(id)?'✦':'◇')+'</div><div><h3>'+a.name+'</h3><p>'+a.desc+'</p></div></div>').join('');const regions=CHAPTERS.map((ch,i)=>'<div class="journal-entry'+(i<3&&hasLantern(i+1)||i===3&&state.win?'':' locked')+'"><div class="journal-icon">'+(i<3&&hasLantern(i+1)||i===3&&state.win?'✦':'◇')+'</div><div><h3>'+ch.name+' · '+ch.dungeon+'</h3><p>'+ (i<3?(hasLantern(i+1)?'Lantern restored.':state.defeated.includes(i+1)?'Guardian defeated — light its lantern.':state.puzzles['o'+(i+1)].done?'Entrance opened.':'Entrance puzzle unsolved.'):(state.win?'Harbinger defeated.':'Requires all three lanterns.'))+'</p></div></div>').join('');openPanel('The field journal','YOUR JOURNEY','<p>'+objectiveText()+'</p><h3>Lanterns and regions</h3>'+regions+'<h3>Keeper arts</h3>'+skills+'<h3>Side quests</h3>'+SIDE_QUESTS.map((q,i)=>'<div class="journal-entry'+(state.completedQuests.includes(i+1)?'':' locked')+'"><div class="journal-icon">✧</div><div><h3>'+q.name+'</h3><p>'+q.npc+' · '+(state.completedQuests.includes(i+1)?'Completed':state.found.filter(id=>id.startsWith('cache-'+(i+1)+'-')).length+' / 2 keepsakes')+'</p></div></div>').join('')+'<h3>Discoveries</h3><p>'+state.opened.length+' chests and caches opened · '+state.found.length+' keepsakes · '+state.kills+' enemies defeated · '+formatTime(state.playSeconds)+' played</p>','play','journal')}
-function pause(){if(mode!=='play')return;openPanel('Take a moment','JOURNEY PAUSED','<p>Your discoveries and position save automatically on this device. Leaving a guardian encounter resets its current attempt, not completed victories.</p><div class="panel-actions"><button id="resume" class="primary">Resume journey <span>→</span></button><button id="help" class="secondary">How to play</button><button id="customizePause" class="secondary">Customize character</button><button id="title" class="secondary">Return to title</button></div>','play','pause');$('resume').onclick=closePanel;$('customizePause').onclick=()=>showCustomization('play');$('help').onclick=()=>{openPanel('How to play','FIELD GUIDE','<p><b>Move:</b> WASD or arrows, or use the touch joystick.</p><p><b>Interact:</b> E or Interact. Learn keeper arts from the mentor and defeated guardians, then use them on nearby gates, mechanisms and hidden caches. Read inscriptions for puzzle hints. Complete the surface puzzle, enter the dungeon, solve its chamber, defeat the guardian and then light its lantern.</p><p><b>Combat:</b> Space / Attack attacks the nearest enemy. Shift / Dash avoids danger, Q / Heal drinks a potion. Equip weapons (I), spend skill points and choose runes (K), check the map (M) and journal (J). Camps heal you for free, and death does not take currency or gear. You can carry five potions and three runes.</p>','play','help')};$('title').onclick=()=>{save();$('continue').hidden=!readSave();setMode('title')}}
+function pause(){if(mode!=='play')return;openPanel('Take a moment','JOURNEY PAUSED','<p>Your discoveries and position save automatically on this device. Leaving a guardian encounter resets its current attempt, not completed victories.</p><div class="panel-actions"><button id="resume" class="primary">Resume journey <span>→</span></button><button id="help" class="secondary">How to play</button><button id="customizePause" class="secondary">Customize character</button><button id="title" class="secondary">Return to title</button></div>','play','pause');$('resume').onclick=closePanel;$('customizePause').onclick=()=>showCustomization('play');$('help').onclick=()=>{openPanel('How to play','FIELD GUIDE','<p><b>Move:</b> WASD or arrows, touch joystick, or controller left stick / D-pad.</p><p><b>Controller (Xbox / PlayStation):</b> A / × interact, X / □ attack, B / ○ dash, Y / △ potion. LB / L1 map, RB / R1 inventory, LT / L2 journal, RT / R2 progression, Menu / Options pause. In menus, navigate with the stick or D-pad, select with A / ×, go back with B / ○ and scroll with the right stick. Focus an appearance field and press left / right to change it.</p><p><b>Interact:</b> E or Interact. Learn keeper arts from the mentor and defeated guardians, then use them on nearby gates, mechanisms and hidden caches. Read inscriptions for puzzle hints. Complete the surface puzzle, enter the dungeon, solve its chamber, defeat the guardian and then light its lantern.</p><p><b>Combat:</b> Space / Attack attacks the nearest enemy. Shift / Dash avoids danger, Q / Heal drinks a potion. Equip weapons (I), spend skill points and choose runes (K), check the map (M) and journal (J). Camps heal you for free, and death does not take currency or gear. You can carry five potions and three runes.</p>','play','help')};$('title').onclick=()=>{save();$('continue').hidden=!readSave();setMode('title')}}
 function nearbyPrompt(p){
  if(p.type==='bossSeal')return 'Cleanse tidal seal';if(p.type==='eclipseBrazier')return 'Kindle with Flameward';if(p.type==='mechanism')return hasAbility(PUZZLES[p.puzzle].ability)?'Use '+ABILITIES[PUZZLES[p.puzzle].ability].name+' · '+p.name:'Inspect '+p.name;
  if(p.type==='mentor')return 'Speak to Keeper Sable';if(p.type==='quest')return 'Speak to '+p.name;if(p.type==='clue')return 'Read inscription';if(p.type==='gate')return gateOpen(p)?p.name+' · Open':'Inspect '+p.name;if(p.type==='entrance')return canEnter(p.stage)?'Enter '+p.name:'Inspect sealed entrance';if(p.type==='exit')return p.name;if(p.type==='door')return 'Inspect guardian door';if(p.type==='secret')return 'Inspect '+p.name;
@@ -424,7 +424,7 @@ function interact(){
 }
 
 function showSideQuest(p){const stage=p.stage,def=SIDE_QUESTS[stage-1],found=state.found.filter(id=>id.startsWith('cache-'+stage+'-')).length,done=state.completedQuests.includes(stage);openPanel(def.npc,'SIDE QUEST · '+def.name,'<div class="lore-symbol">✧</div><p>'+def.story+'</p><div class="puzzle-info">'+(done?'Completed':found+' / 2 keepsakes discovered')+'</div><p class="note">Reward: '+def.reward+' coins and '+stage*100+' XP.</p><div class="panel-actions"><button class="primary" id="questDone">'+(!done&&found===2?'Claim reward':'Continue exploring')+'</button></div>');$('questDone').onclick=()=>{if(!done&&found===2&&!state.completedQuests.includes(stage)){state.completedQuests.push(stage);state.coins+=def.reward;gainXP(stage*100);save();updateCombatHud();closePanel();toast(def.name+' completed! +'+def.reward+' coins')}else closePanel()}}
-function showCamp(p){state.hp=maxHp();if(scene==='overworld'&&!state.visitedCamps.includes(p.stage))state.visitedCamps.push(p.stage);updateCombatHud();save();const destinations=scene==='overworld'?camps.filter(q=>q.stage!==p.stage&&state.visitedCamps.includes(q.stage)&&(q.stage===1||state.gates.includes(GATES[q.stage-2].id))):[];openPanel(p.name,'SAFE CAMP','<p>'+objectiveText()+'</p><p>Rest here to recover health. Check the map (M), journal (J), or skill tree (K). '+(scene==='overworld'?'The merchant is to the west. Discover other camps to unlock return journeys.':'The exit is to the south. The ancient chest near this checkpoint holds useful gear.')+'</p><div class="panel-actions"><button class="primary" id="campDone">Rested — continue</button>'+destinations.map(q=>'<button class="secondary" id="travel-camp-'+q.stage+'">Travel to '+q.name+'</button>').join('')+'</div>');$('campDone').onclick=closePanel;for(const q of destinations)$('travel-camp-'+q.stage).onclick=()=>{player.x=q.x;player.y=q.y+64;cam.x=player.x;cam.y=player.y;projectiles=[];effects=[];hurtCooldown=1.5;reveal();updateHud();closePanel();save();toast('Arrived at '+q.name)}}
+function showCamp(p){state.hp=maxHp();if(scene==='overworld'&&!state.visitedCamps.includes(p.stage))state.visitedCamps.push(p.stage);updateCombatHud();save();const destinations=scene==='overworld'?camps.filter(q=>q.stage!==p.stage&&state.visitedCamps.includes(q.stage)&&(q.stage===1||state.gates.includes(GATES[q.stage-2].id))):[];openPanel(p.name,'SAFE CAMP','<p>'+objectiveText()+'</p><p>Rest here to recover health. Check the map, journal, or skill tree. '+(scene==='overworld'?'The merchant is to the west. Discover other camps to unlock return journeys.':'The exit is to the south. The ancient chest near this checkpoint holds useful gear.')+'</p><div class="panel-actions"><button class="primary" id="campDone">Rested — continue</button>'+destinations.map(q=>'<button class="secondary" id="travel-camp-'+q.stage+'">Travel to '+q.name+'</button>').join('')+'</div>');$('campDone').onclick=closePanel;for(const q of destinations)$('travel-camp-'+q.stage).onclick=()=>{player.x=q.x;player.y=q.y+64;cam.x=player.x;cam.y=player.y;projectiles=[];effects=[];hurtCooldown=1.5;reveal();updateHud();closePanel();save();toast('Arrived at '+q.name)}}
 function showBossBriefing(begin){
  openPanel(chapter().guardian,'THE GUARDIAN AWAKENS','<div class="lore-symbol">♜</div><p>'+chapter().story+'</p><p>'+chapter().bossHint+' Watch the attack warnings, dodge with Shift, and use healing potions with Q. Retreating resets the encounter.</p><div class="panel-actions"><button class="primary" id="challenge">Challenge guardian <span>→</span></button><button class="secondary" id="prepare">Prepare first</button></div>');
  $('challenge').onclick=()=>{closePanel();begin()};$('prepare').onclick=closePanel;
@@ -506,7 +506,7 @@ function render(time){
 function simulate(dt){elapsed+=dt;
  if(mode==='play'){
   if(mode==='play'&&!state.win){state.playSeconds+=dt;dirty=true}
-  let dx=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+joy.x,dy=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0)+joy.y;
+  let dx=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+joy.x+pad.x,dy=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0)+joy.y+pad.y;
   if(mode!=='play'){dx=dy=0}let n=Math.hypot(dx,dy);if(n>1){dx/=n;dy/=n}let speed=145*(1+bonus('speed'));if(dashTimer>0){dx=Math.cos(dashAngle);dy=Math.sin(dashAngle);n=1;speed=350;dashTimer=Math.max(0,dashTimer-dt)}if(n>.06){let nx=player.x+dx*speed*dt,ny=player.y+dy*speed*dt,oldX=player.x,oldY=player.y;if(isWalkable(nx,player.y))player.x=nx;if(isWalkable(player.x,ny))player.y=ny;player.moving=Math.hypot(player.x-oldX,player.y-oldY)>.01;player.walk+=dt;state.steps+=Math.hypot(player.x-oldX,player.y-oldY);if(Math.abs(dx)>.1)player.dir=dx>0?1:-1;if(attackFlash<=0)aimAngle=Math.atan2(dy,dx);dirty=true;if(reveal())updateHud()}else player.moving=false;
   updateCombat(dt);
   const f=1-Math.exp(-dt*8);cam.x+=(player.x-cam.x)*f;cam.y+=(player.y-cam.y)*f;updateNearby();$('region').textContent=regionAt(player.x,player.y);$('mapIsland').textContent=sceneName().toUpperCase();
@@ -515,7 +515,7 @@ function simulate(dt){elapsed+=dt;
   lastMini+=dt;if(lastMini>=.16){drawMap(mini);lastMini=0}
  }else if(mode==='title'){cam.x=camp.x+Math.sin(elapsed*.13)*85;cam.y=camp.y+Math.cos(elapsed*.1)*30}
 }
-function tick(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;simulate(dt);render(elapsed);requestAnimationFrame(tick)}
+function tick(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;pollGamepad(dt);simulate(dt);render(elapsed);requestAnimationFrame(tick)}
 // Combat, merchants and the game-only currency economy.
 function currentWeapon(){return weapons.find(w=>w.id===state.equipped)||weapons[0]}
 function updateCombatHud(){
@@ -589,7 +589,7 @@ function damagePlayer(amount){
  amount=damageTaken(amount);state.hp=Math.max(0,state.hp-amount);hurtCooldown=.7;dirty=true;floatText(player.x,player.y-36,'−'+amount,'#ffa69a');
  if(state.hp===0){
   state.deaths++;state.hp=maxHp();setPotions(null,Math.max(state.potions,1));poisonTimer=0;stamina=100;dashTimer=0;const home=nearestCamp();player.x=home.x;player.y=home.y+(scene==='overworld'?64:-64);player.moving=false;cam.x=player.x;cam.y=player.y;
-  keys.clear();attackHeld=false;resetStick();projectiles.length=0;effects.length=0;
+  keys.clear();attackHeld=false;clearPadActions();resetStick();projectiles.length=0;effects.length=0;
   for(const e of enemies)if(e.hp>0&&!e.ward&&e.kind!=='boss')resetEnemy(e);if(boss&&state.bossActive)resetBoss(boss,true)
   hurtCooldown=1.5;attackCooldown=.3;reveal();updateHud();save();
   toast('You fell in the wilds. Your coins and weapons are safe.');
@@ -618,7 +618,7 @@ function updateCombat(dt){
  const safe=safeAt(player.x,player.y);stamina=Math.min(100,stamina+28*(1+bonus('stamina'))*dt);
  if(poisonTimer>0){poisonTimer=Math.max(0,poisonTimer-dt);poisonTick-=dt;if(poisonTick<=0){poisonTick=1;damagePlayer(4)}}
  if(safe){poisonTimer=0;if(state.hp<maxHp()){state.hp=Math.min(maxHp(),state.hp+24*dt);dirty=true}}
- if(mode==='play'&&(attackHeld||keys.has(' ')))attack();if(mode!=='play')return;
+ if(mode==='play'&&(attackHeld||keys.has(' ')||pad.attack))attack();if(mode!=='play')return;
  for(const e of enemies){
   if(e.kind!=='boss'&&!e.ward&&e.hp===e.maxHp&&!e.active&&e.stats.level!==enemyLevel(e)&&allActors().every(a=>dist(a,e)>200))rescaleEnemy(e);
   const k=e.stats;
@@ -818,7 +818,7 @@ function enemyStats(kind,at,level=enemyLevel(at)){
 function rescaleEnemy(e){const k=enemyStats(e.kind,e);e.stats=k;e.maxHp=k.hp;e.hp=k.hp}
 function dash(){
  if(mode!=='play'||stamina<dashCost()||dashTimer>0)return false;
- const dx=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+joy.x,dy=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0)+joy.y;
+ const dx=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+joy.x+pad.x,dy=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0)+joy.y+pad.y;
  dashAngle=Math.hypot(dx,dy)>.1?Math.atan2(dy,dx):aimAngle;stamina-=dashCost();dashTimer=.24;
  effects.push({kind:'burst',x:player.x,y:player.y-8,life:.25,max:.25,color:'#cce3ea'});updateCombatHud();return true
 }
@@ -1081,7 +1081,7 @@ function drawBoss(e,time){
 // Character creation and co-operative play. The host owns the authoritative world.
 function showCustomization(from='title'){
  let draft={...character};
- openPanel('Your wayfarer','CHARACTER CREATION','<div class="character-editor"><div class="character-preview"><canvas id="heroPreview" width="100" height="120" aria-label="Character preview"></canvas></div><div class="character-fields"><label>Character name<input id="characterName" maxlength="20" autocomplete="off"></label>'+Object.entries(APPEARANCE).map(([key,options])=>'<label>'+({skin:'Skin tone',coat:'Coat color',hair:'Hair color',style:'Hair / hood',trim:'Trim color'}[key])+'<select id="character-'+key+'">'+options.map(([label,value])=>'<option value="'+value+'">'+label+'</option>').join('')+'</select></label>').join('')+'</div></div><div class="panel-actions"><button class="primary" id="saveCharacter">Save character <span>→</span></button><button class="secondary" id="cancelCharacter">Cancel</button></div>',from,'customize');
+ openPanel('Your wayfarer','CHARACTER CREATION','<div class="character-editor"><div class="character-preview"><canvas id="heroPreview" width="100" height="120" aria-label="Character preview"></canvas></div><div class="character-fields"><label>Character name<input id="characterName" maxlength="20" autocomplete="off"></label>'+Object.entries(APPEARANCE).map(([key,options])=>'<label>'+({skin:'Skin tone',coat:'Coat color',hair:'Hair color',style:'Hair / hood',trim:'Trim color'}[key])+'<select id="character-'+key+'">'+options.map(([label,value])=>'<option value="'+value+'">'+label+'</option>').join('')+'</select></label>').join('')+'</div></div><section id="padNameKeyboard" class="pad-name-keyboard" hidden aria-label="Character name keyboard"><output id="padNameValue"></output><div id="padNameKeys" class="pad-name-keys"></div><div class="pad-name-actions"><button id="padCase">abc</button><button id="padSpace">Space</button><button id="padErase">Erase</button><button id="padNameDone">Done</button></div></section><div class="panel-actions"><button class="primary" id="saveCharacter">Save character <span>→</span></button><button class="secondary" id="cancelCharacter">Cancel</button></div>',from,'customize');
  $('characterName').value=draft.name;
  const preview=$('heroPreview').getContext('2d');
  function redraw(){draft=cleanCharacter({...draft,name:$('characterName').value});preview.clearRect(0,0,100,120);preview.save();preview.scale(2.35,2.35);drawHero(preview,0,{x:21,y:44,dir:1,walk:0,moving:false},draft,weapons[0]);preview.restore()}
@@ -1094,6 +1094,172 @@ $('customize').onclick=()=>showCustomization();
 // Multiplayer is intentionally disabled for the single-player campaign release. The transport file is retained but not loaded.
 function damageActor(a,amount){if(a===player)damagePlayer(amount)}
 function poisonActor(a){if(a===player&&hurtCooldown<=0&&dashTimer<=0){poisonTimer=4;poisonTick=1}}
+
+// Standard Gamepad API (Xbox/Steam Deck and PlayStation layouts). Keyboard and touch stay independent.
+const pad={index:null,id:'',previous:[],x:0,y:0,attack:false,armed:false,attackBlocked:true,active:false,focusId:'',focusEl:null,repeatDir:'',repeatTime:0,labels:null};
+const PAD_XBOX={a:'A',b:'B',x:'X',y:'Y',lb:'LB',rb:'RB',lt:'LT',rt:'RT',start:'Menu'};
+const PAD_PS={a:'×',b:'○',x:'□',y:'△',lb:'L1',rb:'R1',lt:'L2',rt:'R2',start:'Options'};
+const PAD_DEADZONE=.20;
+function stickVector(rawX,rawY){
+ const x=Number.isFinite(rawX)?clamp(rawX,-1,1):0,y=Number.isFinite(rawY)?clamp(rawY,-1,1):0,n=Math.hypot(x,y);
+ if(n<=PAD_DEADZONE)return {x:0,y:0};
+ const magnitude=(Math.min(1,n)-PAD_DEADZONE)/(1-PAD_DEADZONE);
+ return {x:x/n*magnitude,y:y/n*magnitude};
+}
+function gamepadButtons(g){return Array.from({length:17},(_,i)=>!!(g.buttons[i]?.pressed||g.buttons[i]?.value>.55))}
+function gamepadLabel(g){return /playstation|dualshock|dualsense|wireless controller|054c|sony/i.test(g.id)&&!/xbox/i.test(g.id)?PAD_PS:PAD_XBOX}
+function clearPadFocus(){if(pad.focusEl)pad.focusEl.classList.remove('pad-focus');pad.focusEl=null;pad.focusId=''}
+function clearPadActions(){pad.x=pad.y=0;pad.attack=false;pad.attackBlocked=true;pad.repeatDir='';pad.repeatTime=0;clearPadFocus()}
+function suspendPad(){clearPadActions();pad.armed=false}
+function setPadPrompts(active,labels=PAD_XBOX){
+ if(pad.active===active&&pad.labels===labels)return;
+ pad.active=active;pad.labels=labels;
+ if(!active)clearPadFocus();
+ $('game').classList[active?'add':'remove']('gamepad-active');
+ $('nearKey').textContent=active?labels.a:'E';
+ $('mapKey').textContent=active?labels.lb:'M';
+ $('journalKey').textContent=active?labels.lt:'J';
+ $('progressKey').textContent=active?labels.rt:'K';
+ $('pauseKey').textContent=active?labels.start:'Ⅱ';
+ $('weaponsButton').textContent=active?labels.rb:'I';
+ $('potionLabel').textContent='✚ Potion ('+(active?labels.y:'Q')+')';
+ $('potionButton').setAttribute('aria-label','Use healing potion ('+(active?labels.y:'Q')+')');
+ $('weaponsButton').title='Weapons ('+(active?labels.rb:'I')+')';$('progressionButton').title='Skill tree and runes ('+(active?labels.rt:'K')+')';
+ $('hint').innerHTML=active?'STICK / D-PAD <span>Move</span> · '+labels.x+' <span>Attack</span> · '+labels.a+' <span>Interact</span> · '+labels.b+' <span>Dash</span> · '+labels.y+' <span>Potion</span> · '+labels.start+' <span>Pause</span>':'WASD / ARROWS <span>Move</span> · SPACE / CLICK <span>Attack</span> · E <span>Interact</span> · SHIFT <span>Dash</span> · Q <span>Potion</span> · M <span>Map</span>';
+ $('titleControls').textContent=active?'D-pad / stick Navigate · '+labels.a+' Select · '+labels.b+' Back':'Keyboard, touch & controller · Press a controller button to connect';
+ $('padPanelHint').textContent='D-pad / stick Navigate · '+labels.a+' Select · '+labels.b+' Back · Right stick Scroll';
+}
+function keyboardOrPointer(){if(pad.active)setPadPrompts(false)}
+function padKeyboard(){return mode==='customize'?document.getElementById('padNameKeyboard'):null}
+function padKeyboardOpen(){const k=padKeyboard();return !!k&&!k.hidden}
+function menuRoot(){return padKeyboardOpen()?padKeyboard():$(mode==='title'?'titlePanel':'panel')}
+function menuOptions(){
+ const root=menuRoot();
+ return Array.from(root.querySelectorAll('button:not([disabled]), select:not([disabled]), input:not([disabled])')).filter(el=>el.getClientRects().length&&!el.closest('[hidden]'));
+}
+function focusPad(el,scroll=true){
+ if(!el)return;
+ if(pad.focusEl&&pad.focusEl!==el)pad.focusEl.classList.remove('pad-focus');
+ pad.focusEl=el;pad.focusId=el.id;el.classList.add('pad-focus');el.focus({preventScroll:true});
+ if(scroll)el.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+function ensurePadFocus(){
+ const list=menuOptions();
+ if(!list.length){clearPadFocus();return null}
+ if(pad.focusEl&&list.includes(pad.focusEl))return pad.focusEl;
+ const same=list.find(el=>el.id&&el.id===pad.focusId);
+ // Keep a deliberate default on destructive confirmation, and resume a saved game by default.
+ const preferred=mode==='title'?list.find(el=>el.id==='continue'):list.find(el=>el.id==='cancelNew');
+ const first=same||preferred||list.find(el=>el.id!=='close')||list[0];
+ focusPad(first);return first;
+}
+function cycleSelect(el,direction){
+ if(!el.options.length)return;
+ el.selectedIndex=(el.selectedIndex+direction+el.options.length)%el.options.length;
+ el.dispatchEvent(new Event('change',{bubbles:true}));
+}
+function movePadFocus(dir){
+ const current=ensurePadFocus(),list=menuOptions();if(!current)return;
+ if(current.tagName==='SELECT'&&(dir==='left'||dir==='right')){cycleSelect(current,dir==='left'?-1:1);return}
+ const vertical=dir==='up'||dir==='down',sign=dir==='up'||dir==='left'?-1:1,r=current.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+ let best=null,score=Infinity;
+ for(const el of list){if(el===current)continue;const q=el.getBoundingClientRect(),dx=q.left+q.width/2-cx,dy=q.top+q.height/2-cy,forward=sign*(vertical?dy:dx),side=Math.abs(vertical?dx:dy);
+  if(forward<3)continue;
+  const rank=forward+side*2.7;
+  if(rank<score){score=rank;best=el}
+ }
+ // Tab-order fallback allows every enabled element to be reached, even in uneven grids.
+ if(!best&&list.length>1){const i=list.indexOf(current);best=list[(i+sign+list.length)%list.length]}
+ if(best)focusPad(best);
+ else if(vertical)menuRoot().scrollTop+=sign*110;
+}
+// A small on-screen keyboard makes character naming possible without a physical keyboard.
+function openPadName(){
+ const keyboard=padKeyboard();if(!keyboard)return;
+ keyboard.hidden=false;$('padNameValue').textContent=$('characterName').value||' ';
+ let upper=true;
+ const rebuild=()=>{
+  const keys=Array.from(upper?'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789':'abcdefghijklmnopqrstuvwxyz0123456789');
+  $('padNameKeys').innerHTML=keys.map((key,i)=>'<button type="button" class="pad-letter" id="padLetter'+i+'">'+key+'</button>').join('');
+  for(let i=0;i<keys.length;i++)$('padLetter'+i).onclick=()=>editPadName(keys[i]);
+  $('padCase').textContent=upper?'abc':'ABC';
+ };
+ $('padCase').onclick=()=>{upper=!upper;rebuild()};
+ $('padSpace').onclick=()=>editPadName(' ');$('padErase').onclick=()=>editPadName(null);$('padNameDone').onclick=closePadName;
+ rebuild();clearPadFocus();focusPad($('padLetter0'));
+}
+function editPadName(letter){
+ const input=$('characterName');input.value=letter===null?input.value.slice(0,-1):(input.value+letter).slice(0,20);
+ $('padNameValue').textContent=input.value||' ';input.dispatchEvent(new Event('input',{bubbles:true}));
+}
+function closePadName(){const k=padKeyboard();if(k)k.hidden=true;clearPadFocus();focusPad($('characterName'))}
+function selectPadFocus(){
+ const el=ensurePadFocus();if(!el)return;
+ if(el.tagName==='SELECT'){cycleSelect(el,1);return}
+ if(el.id==='characterName'){openPadName();return}
+ el.click();
+ // Menus frequently rebuild their contents when buying or spending a point.
+ if(mode!=='play'&&pad.active)ensurePadFocus();
+}
+function padBack(){if(padKeyboardOpen()){closePadName();return}if(mode!=='title')closePanel()}
+function pollGamepad(dt){
+ if(typeof navigator==='undefined'||typeof navigator.getGamepads!=='function')return;
+ if(document.hidden||(typeof document.hasFocus==='function'&&!document.hasFocus())){suspendPad();return}
+ let available;try{available=Array.from(navigator.getGamepads()||[]).filter(g=>g&&g.connected!==false&&g.mapping==='standard')}catch{suspendPad();return}
+ let g=available.find(g=>g.index===pad.index&&g.id===pad.id);
+ if(!pad.active){const engaging=available.find(p=>gamepadButtons(p).some(Boolean)||Math.hypot(...Object.values(stickVector(p.axes[0],p.axes[1])))>.35);if(engaging&&engaging!==g){g=null;available=[engaging,...available.filter(p=>p!==engaging)]}}
+ if(!g){
+  const wasActive=pad.active;
+  if(pad.index!==null){suspendPad();pad.previous=[];pad.index=null;pad.id='';if(wasActive){setPadPrompts(false);if(mode==='play')pause()}}
+  g=available[0];if(!g)return;pad.index=g.index;pad.id=g.id;pad.previous=gamepadButtons(g);pad.armed=false;
+ }
+ const buttons=gamepadButtons(g),left=stickVector(g.axes[0],g.axes[1]),right=stickVector(g.axes[2],g.axes[3]);
+ if(!pad.armed){
+  pad.previous=buttons;
+  if(buttons.some(Boolean)||left.x||left.y||right.x||right.y){setPadPrompts(true,gamepadLabel(g));if(mode!=='play')ensurePadFocus()}
+  if(!buttons.some(Boolean)&&!Math.hypot(left.x,left.y)&&!Math.hypot(right.x,right.y)){pad.armed=true;pad.attackBlocked=false}
+  return;
+ }
+ const pressed=i=>buttons[i]&&!pad.previous[i];
+ const dpx=Number(buttons[15])-Number(buttons[14]),dpy=Number(buttons[13])-Number(buttons[12]);
+ const moving=!!(dpx||dpy||left.x||left.y),activity=buttons.some(Boolean)||moving||right.x||right.y;
+ if(activity)setPadPrompts(true,gamepadLabel(g));
+ if(!buttons[2])pad.attackBlocked=false;
+ if(mode==='play'){
+  const pos=dpx||dpy?{x:dpx/Math.hypot(dpx,dpy),y:dpy/Math.hypot(dpx,dpy)}:left;
+  pad.x=pos.x;pad.y=pos.y;pad.attack=buttons[2]&&!pad.attackBlocked;
+  // Menu buttons take precedence so the same frame can never activate two screens.
+  if(pressed(9)||pressed(16))pause();
+  else if(pressed(4)||pressed(8))showMap();
+  else if(pressed(5))showInventory();
+  else if(pressed(6))showJournal();
+  else if(pressed(7))showProgression();
+  else if(pressed(0))interact();
+  else if(pressed(1))dash();
+  else if(pressed(3))usePotion();
+ }else{
+  pad.x=pad.y=0;pad.attack=false;pad.attackBlocked=true;
+  if(pad.active){
+   ensurePadFocus();
+   if(pressed(1))padBack();
+   else if(pressed(9)&&mode!=='title')padBack();
+   else if((pressed(4)||pressed(8))&&mode==='map'||pressed(5)&&mode==='inventory'||pressed(6)&&mode==='journal'||pressed(7)&&mode==='progression')padBack();
+   else if(pressed(0))selectPadFocus();
+   else{
+    const x=dpx||left.x,y=dpy||left.y;
+    const dir=Math.max(Math.abs(x),Math.abs(y))<.42?'':Math.abs(x)>Math.abs(y)?(x<0?'left':'right'):(y<0?'up':'down');
+    if(dir!==pad.repeatDir){pad.repeatDir=dir;pad.repeatTime=.34;if(dir)movePadFocus(dir)}
+    else if(dir){pad.repeatTime-=dt;if(pad.repeatTime<=0){movePadFocus(dir);pad.repeatTime=.11}}
+    if(Math.abs(right.y)>.12)$(mode==='title'?'titlePanel':'panel').scrollTop+=right.y*700*dt;
+   }
+  }
+ }
+ pad.previous=buttons;
+}
+window.addEventListener('keydown',keyboardOrPointer);
+window.addEventListener('pointerdown',keyboardOrPointer);
+window.addEventListener('blur',suspendPad);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendPad()});
 
 setMode('title');requestAnimationFrame(tick);
 })();
