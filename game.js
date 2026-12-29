@@ -5,13 +5,49 @@ const canvas=$('world'),c=canvas.getContext('2d',{alpha:false}),mini=$('minimap'
 const TILE=24,COLS=108,ROWS=82,W=COLS*TILE,H=ROWS*TILE,FOG=6,FW=Math.ceil(COLS/FOG),FH=Math.ceil(ROWS/FOG);
 const SAVE='lantern-wilds-v1';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const rand=(x,y,n=0)=>{let v=Math.sin(x*127.1+y*311.7+n*74.7)*43758.5453;return v-Math.floor(v)};
+let worldSeed=0,worldStage=1;
+const rand=(x,y,n=0)=>{let v=Math.sin(x*127.1+y*311.7+n*74.7+worldSeed*.00173+(worldStage-1)*19.317)*43758.5453;return v-Math.floor(v)};
 const point=(x,y)=>({x:x*TILE,y:y*TILE});
 const camp={...point(52,41),name:'Wayfarer’s Camp',type:'camp'};
 const sanctuary={...point(54,67),name:'The Heart of Veil',type:'sanctuary'};
 const shop={x:camp.x-98,y:camp.y+22,name:'The Iron Lantern',type:'shop'};
 const fortune={x:camp.x+98,y:camp.y+22,name:'Fortune’s Hollow',type:'fortune'};
 const SAFE_RADIUS=175;
+const CHAPTERS=[
+ {name:'Isle of Veil',subtitle:'I · THE LOST LIGHTS',lanterns:6,treasure:'dagger',guardian:'The Hollow Warden',bossHp:280,bossDamage:25,bossColor:'#e7ba78',story:'When the six lanterns went dark, the roads became dangerous. Their keepers vanished, leaving the Heart of Veil sealed by a guardian that no longer recognizes the light.',victory:'The Warden lowers its blade. Beneath the altar, a passage opens into the mist. The keepers did not disappear: they followed the light to another shore.'},
+ {name:'The Drowned Vale',subtitle:'II · ECHOES IN THE MIST',lanterns:4,treasure:'emberlance',guardian:'The Tidebound Oracle',bossHp:520,bossDamage:32,bossColor:'#86d5db',story:'Beyond the mist lies a drowned kingdom. Its bells ring beneath the water. Four memory lanterns hold the names of those who resisted the shadow.',victory:'The Oracle dissolves into a tide of silver light. Its final memory reveals the source of the darkness: a crown beneath an island of ash.'},
+ {name:'Crown of Ash',subtitle:'III · THE LAST DAWN',lanterns:4,treasure:'starbow',guardian:'The Ashen King',bossHp:860,bossDamage:40,bossColor:'#f6a58b',story:'An ancient king sought to keep his people safe by hoarding every lantern. The stolen light twisted into fire. Four final flames can break his crown and restore the dawn.',victory:'The crown shatters. Light spills from the old king and crosses the sea. The lanterns return to their keepers, and the worlds of Veil are free.'}
+];
+const chapterLore=[
+ null,
+ [
+ ['tide','The Tide Bell','The bell rings without a hand to strike it. Its keeper ferried refugees through the drowned streets, leaving a lantern on each empty doorstep.','#97d4df'],
+ ['mirror','The Mirror Shrine','The mirror shows a city that no longer exists. The Oracle tried to preserve its people by binding their memories to the water.','#a5b4e1'],
+ ['silt','The Silt Archive','A sealed ledger records every traveller saved by the ferrymen. The last entry names the Ashen King as the thief of the lanterns.','#e0ba8a'],
+ ['moon','Moonwater Beacon','A silver flame wakes above the ruins. Its light reveals a passage to the Oracle, and beyond it the final island.','#c2e9db']
+ ],
+ [
+ ['coal','The Cinder Gate','The king built this gate to protect his subjects, but his soldiers were ordered never to let a flame leave the kingdom.','#efb27b'],
+ ['glass','The Glass Garden','Trees of black glass preserve the shapes of the old royal orchard. A gardener hid one lantern beneath their roots.','#d5a9df'],
+ ['oath','The Broken Oath','The royal oath lies scratched into a shattered shield: the lights belong to every traveller, not to any throne.','#e9c2a0'],
+ ['dawn','Dawn’s Last Ember','The last keeper tended this ember for centuries. Its light waits for someone willing to face the king.','#ffdb83']
+ ]
+];
+const chapterKeepsakes=[
+ null,
+ [['tidecoin','Tarnished ferry token','A token stamped with the lost kingdom’s crest.'],['pearl','Clouded pearl','A pearl holding a reflection of the moon.'],['letter','Waterproof letter','A message from a keeper: follow the bells, not the mist.'],['ribbon','Blue ribbon','A ribbon worn by a ferryman on his final voyage.'],['bottle','Glass bottle','A little bottle of water that never spills.'],['key','Silted key','The key to a house that now sleeps beneath the tide.']],
+ [['crownshard','Crown fragment','A fragment of gold that has lost its glow.'],['glassleaf','Glass leaf','A leaf from the petrified royal orchard.'],['oathring','Keeper’s ring','An oath to protect the roads, etched inside.'],['charcoal','Charcoal portrait','A sketch of the king before the darkness.'],['featherash','Ash-grey feather','A delicate feather untouched by fire.'],['sunstone','Sunstone','A warm stone that catches the new dawn.']]
+];
+const additionalWeapons=[
+ {id:'dagger',name:'Moonfang Daggers',icon:'✧',cost:0,damage:31,range:46,cooldown:.24,desc:'Chest reward. Blazing-fast close strikes.',color:'#a9e3dd',kind:'sword',loot:true},
+ {id:'frostblade',name:'Frostforged Edge',icon:'⚔',cost:190,damage:72,range:65,cooldown:.39,desc:'A precise blade for the drowned kingdom.',color:'#a4ddf2',kind:'sword',stage:2},
+ {id:'emberlance',name:'Ember Lance',icon:'➶',cost:0,damage:89,range:112,cooldown:.50,desc:'Chest reward. Pierces enemies at long melee range.',color:'#fac29a',kind:'spear',loot:true},
+ {id:'stormaxe',name:'Thundercleaver',icon:'⛏',cost:290,damage:125,range:80,cooldown:.72,desc:'A devastating wide arc.',color:'#c7b2fa',kind:'axe',stage:2},
+ {id:'sunblade',name:'Sunsteel Greatsword',icon:'⚔',cost:420,damage:142,range:76,cooldown:.44,desc:'The blade of the legendary keepers.',color:'#ffdb83',kind:'sword',stage:3},
+ {id:'starbow',name:'Starfall Bow',icon:'➶',cost:0,damage:105,range:270,cooldown:.48,desc:'Chest reward. Piercing celestial arrows.',color:'#c4bfff',kind:'bow',loot:true},
+ {id:'crownreaper',name:'Crown Reaper',icon:'⛏',cost:600,damage:200,range:96,cooldown:.82,desc:'A massive weapon forged in the royal flames.',color:'#ffae85',kind:'axe',stage:3}
+];
+
 const weapons=[
  {id:'blade',name:'Wayfarer’s Blade',icon:'⚔',cost:0,damage:22,range:49,cooldown:.46,desc:'Reliable starter sword.',color:'#c6d9d4',kind:'sword'},
  {id:'iron',name:'Ironwood Sword',icon:'⚔',cost:35,damage:34,range:55,cooldown:.39,desc:'Faster strikes and a sharper edge.',color:'#d7e4dc',kind:'sword'},
@@ -19,12 +55,18 @@ const weapons=[
  {id:'axe',name:'Stonecleaver',icon:'⛏',cost:100,damage:67,range:68,cooldown:.72,desc:'Heavy sweeping blows hit multiple targets.',color:'#e4b076',kind:'axe'},
  {id:'bow',name:'Veilbow',icon:'➶',cost:145,damage:43,range:230,cooldown:.57,desc:'Fires a piercing arrow at the nearest enemy.',color:'#c0b9f1',kind:'bow'}
 ];
+weapons.push(...additionalWeapons);
 const enemyKinds={
  moss:{name:'Mossling',hp:44,speed:83,damage:10,range:32,aggro:172,windup:.30,recovery:1.04,reward:7,color:'#b9d783'},
  wraith:{name:'Wisp Wraith',hp:38,speed:70,damage:12,range:145,aggro:235,windup:.70,recovery:1.55,reward:11,color:'#cbb5f7',ranged:true},
- stone:{name:'Stonewarden',hp:105,speed:47,damage:23,range:45,aggro:189,windup:.64,recovery:1.38,reward:20,color:'#e6b889'}
+ stone:{name:'Stonewarden',hp:105,speed:47,damage:23,range:45,aggro:189,windup:.64,recovery:1.38,reward:20,color:'#e6b889'},
+ stalker:{name:'Briar Stalker',hp:55,speed:118,damage:12,range:37,aggro:220,windup:.23,recovery:.85,reward:13,color:'#e6a76c'},
+ venom:{name:'Venom Spitter',hp:65,speed:61,damage:13,range:150,aggro:230,windup:.65,recovery:1.65,reward:16,color:'#b3df82',ranged:true,poison:true},
+ sentinel:{name:'Rune Sentinel',hp:125,speed:42,damage:18,range:155,aggro:245,windup:.95,recovery:2.05,reward:24,color:'#b6c4ee',ranged:true,spread:true},
+ boss:{name:'Guardian',hp:280,speed:58,damage:25,range:86,aggro:420,windup:.85,recovery:1.25,reward:100,color:'#e7ba78'}
+
 };
-const spawnSpec=[
+const legacySpawnSpec=[
  [19,35,'moss'],[20,45,'moss'],[26,39,'wraith'],[31,21,'moss'],[39,17,'wraith'],[38,23,'stone'],
  [56,17,'moss'],[63,19,'stone'],[67,15,'wraith'],[78,25,'wraith'],[85,25,'moss'],[89,34,'stone'],
  [82,40,'moss'],[86,44,'wraith'],[75,57,'moss'],[85,59,'wraith'],[82,65,'stone'],
@@ -32,7 +74,7 @@ const spawnSpec=[
  [37,35,'moss'],[64,33,'wraith'],[66,39,'moss'],[45,51,'stone'],[64,52,'moss'],
  [74,47,'wraith'],[25,52,'stone'],[27,26,'moss'],[48,28,'moss']
 ];
-const relics=[
+const legacyRelics=[
  {...point(17,41),id:'salt',name:'Saltwatch',region:'Saltwind Coast',color:'#9ccad1',story:'The last watchkeeper left a light for sailors who would never return. You find a message carved beneath the beacon: No traveller is truly lost while someone remembers the way.'},
  {...point(35,18),id:'moss',name:'The Mossbound Arch',region:'Hearthwood',color:'#b8d78e',story:'Roots curl around the old stone arch. A faded inscription mentions a forest keeper who planted trees along every road, hoping the island would heal before her return.'},
  {...point(62,12),id:'frost',name:'Northstar Cairn',region:'Frostcap Heights',color:'#b1d6e8',story:'From the cairn, you can see the grey sea beyond the mountains. Its lantern once guided the surveyors who first mapped Veil.'},
@@ -40,7 +82,7 @@ const relics=[
  {...point(80,61),id:'reed',name:'Whispering Stones',region:'Reedlight Marsh',color:'#c0b9de',story:'The wind sounds almost like voices among the reeds. The lantern belonged to the island’s storytellers, who made sure every village had a tale of home.'},
  {...point(29,63),id:'ember',name:'Embergrove Ruin',region:'Embergrove',color:'#f7a878',story:'Red leaves fall into the ruined courtyard. The hearth here burned for every stranger welcomed to Veil. Its last ember is still warm.'}
 ].map(x=>({...x,type:'relic'}));
-const caches=[
+const legacyCaches=[
  {...point(23,30),id:'shell',name:'Sea-glass charm',story:'A smooth piece of sea glass on a weathered string.',type:'cache'},
  {...point(48,23),id:'feather',name:'Silver feather',story:'A feather tucked beneath a flat stone, untouched by rain.',type:'cache'},
  {...point(70,24),id:'lens',name:'Brass lens',story:'A small lens with a tiny star etched into its rim.',type:'cache'},
@@ -48,13 +90,12 @@ const caches=[
  {...point(43,58),id:'seed',name:'Amber seed',story:'A golden seed wrapped in linen. Perhaps it will grow again.',type:'cache'},
  {...point(86,45),id:'bell',name:'Reed bell',story:'A miniature bell that rings softly when the wind blows.',type:'cache'}
 ];
-const places=[camp,shop,fortune,...relics,sanctuary,...caches];
-const routeCoords=[
+let relics=[],caches=[],crates=[],places=[],routes=[],segs=[],spawnSpec=[];
+const legacyRouteCoords=[
 [[52,41],[39,39],[29,40],[17,41]],[[52,41],[45,32],[39,25],[35,18]],[[35,18],[46,15],[54,17],[62,12]],[[52,41],[62,36],[72,34],[85,31]],[[62,12],[72,19],[76,26],[85,31]],[[85,31],[84,43],[85,51],[80,61]],[[52,41],[55,52],[54,67]],[[54,67],[67,65],[74,63],[80,61]],[[52,41],[42,48],[35,56],[29,63]],[[29,63],[41,66],[54,67]]
 ];
-const routes=routeCoords.map(r=>r.map(([x,y])=>point(x,y)));
-const segs=routes.flatMap(r=>r.slice(1).map((b,i)=>[r[i],b]));
-function lineDistance(x,y,a,b){const dx=b.x-a.x,dy=b.y-a.y,t=clamp(((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy),0,1);return Math.hypot(x-a.x-t*dx,y-a.y-t*dy);}
+
+function lineDistance(x,y,a,b){const dx=b.x-a.x,dy=b.y-a.y,t=clamp(((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(x-a.x-t*dx,y-a.y-t*dy);}
 function roadDistance(x,y){let d=Infinity;for(const [a,b] of segs)d=Math.min(d,lineDistance(x,y,a,b));return d}
 function regionAt(x,y){const X=x/TILE,Y=y/TILE;if(X<26)return 'Saltwind Coast';if(Y<21&&X>49)return 'Frostcap Heights';if(Y>51&&X<44)return 'Embergrove';if(Y>50&&X>68)return 'Reedlight Marsh';if(X>70)return 'Amberfall';return 'Hearthwood'}
 const palettes={
@@ -67,12 +108,88 @@ const palettes={
 };
 function rawLand(tx,ty){
  const X=(tx-53.5)/48.5,Y=(ty-40.5)/36.5,a=Math.atan2(Y,X);
- return Math.hypot(X,Y)<1+0.055*Math.sin(a*7)+0.045*Math.cos(a*11)+0.025*Math.sin(a*19);
+ const phase=worldSeed?worldSeed*.000011+(worldStage-1)*1.8:0;return Math.hypot(X,Y)<1+0.055*Math.sin(a*7+phase)+0.045*Math.cos(a*11-phase)+0.025*Math.sin(a*19+phase);
 }
 function landAt(x,y){return rawLand(x/TILE,y/TILE)}
 const terrain=document.createElement('canvas');terrain.width=W;terrain.height=H;const t=terrain.getContext('2d',{alpha:false});
 const baseMap=document.createElement('canvas');baseMap.width=COLS*3;baseMap.height=ROWS*3;const bm=baseMap.getContext('2d');
-const objects=[];const blockers=[];
+const objects=[];const blockers=[];const blockerGrid=new Map();const landCells=[];
+// The seed and chapter determine the exact terrain and encounter layout.
+function newSeed(){return Math.floor(Math.random()*2147483646)+1}
+function chapter(){return CHAPTERS[worldStage-1]}
+function seeded(a,b,c=0){return rand(a,b,c)}
+function buildRoute(a,b,index){
+ const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1,off=(seeded(index,223,2)-.5)*155;
+ const mid={x:(a.x+b.x)/2-dy/len*off,y:(a.y+b.y)/2+dx/len*off};
+ return [a,mid,b];
+}
+function configureWorld(seed,stage){
+ worldSeed=Number.isSafeInteger(seed)?seed:0;worldStage=clamp(Math.floor(stage)||1,1,CHAPTERS.length);
+ const old=worldSeed===0&&worldStage===1;
+ if(old){
+  relics=legacyRelics.map(r=>({...r}));caches=legacyCaches.map(r=>({...r}));Object.assign(sanctuary,point(54,67),{name:'The Heart of Veil'});
+  routes=legacyRouteCoords.map(r=>r.map(([x,y])=>point(x,y)));
+ }else{
+  const count=chapter().lanterns,rotation=seeded(10,worldStage,51)*Math.PI*2;
+  const slots=Array.from({length:count+1},(_,i)=>{
+   const a=rotation+i*2*Math.PI/(count+1)+(seeded(i,121,3)-.5)*.24;
+   const radius=.68+seeded(i,127,7)*.09;
+   return {x:Math.round((53.5+Math.cos(a)*48.5*radius)*TILE),y:Math.round((40.5+Math.sin(a)*36.5*radius)*TILE)};
+  });
+  const base=worldStage===1?legacyRelics:chapterLore[worldStage-1].map(([id,name,story,color])=>({id,name,story,color,type:'relic'}));
+  relics=base.map((r,i)=>({...r,...slots[i],region:regionAt(slots[i].x,slots[i].y)}));
+  Object.assign(sanctuary,slots[count],{name:worldStage===1?'The Heart of Veil':worldStage===2?'The Sunken Court':'The Crown’s Throne'});
+  const nodes=[...relics,sanctuary];
+  routes=nodes.map((p,i)=>buildRoute(camp,p,i)).concat(nodes.map((p,i)=>buildRoute(p,nodes[(i+1)%nodes.length],i+30)));
+  caches=[];
+ }
+ segs=routes.flatMap(r=>r.slice(1).map((b,i)=>[r[i],b]));
+ places=[camp,shop,fortune,...relics,sanctuary,...caches];
+ // Off-road locations deliberately sit next to a guaranteed road corridor.
+ function findSite(index,used,minDist=104){
+  for(let n=0;n<100;n++){
+   const seg=segs[Math.floor(seeded(index*13+n,191,8)*segs.length)],q=.18+seeded(index,n,11)*.64;
+   const [a,b]=seg,dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
+   const offset=(seeded(index,n,12)<.5?-1:1)*(44+seeded(index,n,13)*32);
+   const p={x:Math.round(a.x+dx*q-dy/len*offset),y:Math.round(a.y+dy*q+dx/len*offset)};
+   if(landAt(p.x,p.y)&&dist(p,camp)>SAFE_RADIUS+85&&used.every(o=>dist(o,p)>minDist)&&dist(p,sanctuary)>180)return p;
+  }
+  // Deterministic fallback: walkable points along roads, with clear space.
+  for(const [a,b] of segs)for(let q=.15;q<.9;q+=.10){const p={x:Math.round(a.x+(b.x-a.x)*q),y:Math.round(a.y+(b.y-a.y)*q)};if(dist(p,camp)>SAFE_RADIUS+60&&dist(p,sanctuary)>180&&used.every(o=>dist(o,p)>65)&&landAt(p.x,p.y))return p}
+  throw new Error('Unable to allocate world landmark');
+ }
+ if(!old){
+  const base=worldStage===1?legacyCaches:chapterKeepsakes[worldStage-1].map(([id,name,story])=>({id,name,story,type:'cache'}));
+  for(let i=0;i<base.length;i++){const p={...base[i],...findSite(i+100,places)};caches.push(p);places.push(p)}
+ }
+ crates=[];
+ for(let i=0;i<8;i++){
+  const p=findSite(i+300,places,96),rarity=i===0?'epic':i%3===0?'rare':'common';
+  const coins=rarity==='epic'?38+worldStage*25:rarity==='rare'?24+worldStage*14:10+worldStage*8;
+  const item={...p,id:'crate-'+i,name:rarity==='epic'?'Ancient weapon chest':rarity==='rare'?'Rare loot chest':'Supply chest',type:'crate',rarity,coins:coins+Math.floor(seeded(i,991,1)*8),potions:rarity==='common'?1:2,weapon:i===0?chapter().treasure:null};
+  crates.push(item);places.push(item);
+ }
+ // Place enemies on or near the connected road network, never inside town or the boss arena.
+ spawnSpec=[];
+ const target=36+(worldStage-1)*10,kinds=Object.keys(enemyKinds).filter(k=>k!=='boss'),candidates=[];
+ for(let i=0;i<target;i++){
+  let chosen=null;
+  for(let n=0;n<100&&!chosen;n++){
+   const [a,b]=segs[Math.floor(seeded(i*19+n,333,2)*segs.length)],q=.15+seeded(i,n,29)*.7;
+   const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1,offset=(seeded(i,n,43)-.5)*105;
+   const p={x:a.x+dx*q-dy/len*offset,y:a.y+dy*q+dx/len*offset};
+   if(landAt(p.x,p.y)&&dist(p,camp)>SAFE_RADIUS+80&&dist(p,sanctuary)>210&&places.every(v=>dist(v,p)>56)&&candidates.every(v=>dist(v,p)>56))chosen=p;
+  }
+  if(chosen){candidates.push(chosen);const kind=kinds[(i+Math.floor(seeded(i,774,6)*kinds.length))%kinds.length];spawnSpec.push([chosen.x/TILE,chosen.y/TILE,kind])}
+ }
+ // Ensure each of the six normal enemy types appears, including small samples.
+ for(let i=0;i<Math.min(kinds.length,spawnSpec.length);i++)spawnSpec[i][2]=kinds[i];
+ objects.length=0;blockers.length=0;blockerGrid.clear();
+ makeWorld();
+ for(const o of blockers){const key=Math.floor(o.x/64)+','+Math.floor(o.y/64);if(!blockerGrid.has(key))blockerGrid.set(key,[]);blockerGrid.get(key).push(o)}
+ landCells.length=0;for(let y=0;y<FH;y++)for(let x=0;x<FW;x++)if(landAt((x+.5)*FOG*TILE,(y+.5)*FOG*TILE))landCells.push(y*FW+x);
+}
+
 function rect(ctx,x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
 function circle(ctx,x,y,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
 function ellipse(ctx,x,y,rx,ry,color){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill()}
@@ -80,55 +197,70 @@ function poly(ctx,pts,color){ctx.fillStyle=color;ctx.beginPath();pts.forEach(([x
 function line(ctx,pts,color,width){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke()}
 function makeWorld(){
  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
-  const px=x*TILE,py=y*TILE,wx=px+12,wy=py+12,n=rand(x,y),reg=regionAt(wx,wy),pal=palettes[reg],land=rawLand(x+.5,y+.5);
+  const px=x*TILE,py=y*TILE,wx=px+12,wy=py+12,n=rand(x,y),reg=regionAt(wx,wy),pal=worldPalette(reg),land=rawLand(x+.5,y+.5);
   let edge=false,shallow=false;
   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!rawLand(x+.5+dx,y+.5+dy))edge=true;if(rawLand(x+.5+dx,y+.5+dy))shallow=true;}
-  const ground=land?(edge?['#b5b38a','#bcba91','#adae83'][Math.floor(n*3)]:pal.ground[Math.floor(n*4)]):(shallow?'#53878a':['#2b5b6d','#2d6070','#326473','#305f6f'][Math.floor(n*4)]);
+  const ground=land?(edge?['#b5b38a','#bcba91','#adae83'][Math.floor(n*3)]:pal.ground[Math.floor(n*4)]):(shallow?(worldStage===3?'#7b6c71':worldStage===2?'#567e90':'#53878a'):(worldStage===3?['#554c61','#5c5066','#615569','#594e62']:worldStage===2?['#294b68','#305670','#355d77','#305570']:['#2b5b6d','#2d6070','#326473','#305f6f'])[Math.floor(n*4)]);
   rect(t,px,py,TILE,TILE,ground);rect(bm,x*3,y*3,3,3,ground);
   if(!land){if(n<.22){rect(t,px+3+Math.floor(rand(x,y,1)*10),py+7,10,1,'#93b7b344');rect(t,px+9,py+10,5,1,'#93b7b32a')}continue}
   if(edge){if(n>.6){rect(t,px+4,py+12,3,2,'#dcd0a2');rect(t,px+9,py+17,2,2,'#777e67')}continue}
   const rd=roadDistance(wx,wy),near=Math.min(...places.map(p=>Math.hypot(wx-p.x,wy-p.y)));
   if(n<.53){const gx=px+3+Math.floor(rand(x,y,2)*16),gy=py+4+Math.floor(rand(x,y,3)*16);rect(t,gx,gy,2,4,pal.grass);rect(t,gx-2,gy+2,2,2,pal.grass);rect(t,gx+3,gy+1,1,3,pal.grass)}
   if(n>.7){rect(t,px+5,py+5,2,1,'#e1dd9e87');rect(t,px+15,py+17,3,2,'#293f2936')}
-  if(rd>42&&near>77){
+  if(rd>42&&near>77&&dist({x:wx,y:wy},sanctuary)>175){
    const woodland=reg==='Reedlight Marsh'?.16:reg==='Frostcap Heights'?.20:reg==='Saltwind Coast'?.18:.31;
    if(n<woodland){const obj={x:wx+Math.floor(rand(x,y,6)*12-6),y:wy+Math.floor(rand(x,y,7)*12-6),type:reg==='Frostcap Heights'?'pine':'tree',pal,seed:rand(x,y,8),size:Math.floor(10+rand(x,y,9)*8)};objects.push(obj);blockers.push({x:obj.x,y:obj.y,r:7});}
    else if(n>.945){const obj={x:wx,y:wy,type:'rock',size:5+Math.floor(rand(x,y,11)*7),seed:n};objects.push(obj);blockers.push({x:obj.x,y:obj.y,r:obj.size*.65});}
-   else if(n>.87){objects.push({x:wx,y:wy,type:'flowers',seed:n,pal});}
+   else if(n>.87){objects.push({x:wx,y:wy,type:worldStage===2?'reeds':worldStage===3?'crystal':'flowers',seed:n,pal});}
   }
  }
  for(const r of routes){line(t,r,'#3b5c4868',38);line(t,r,'#ad9c718d',31);line(t,r,'#c0ab7c',21);line(t,r,'#cdb78b',9);line(bm,r.map(p=>({x:p.x/TILE*3,y:p.y/TILE*3})),'#beb28a',1)}
  for(let i=0;i<2800;i++){const x=Math.floor(rand(i,72)*W),y=Math.floor(rand(i,21)*H),rd=roadDistance(x,y);if(rd<11&&landAt(x,y)){rect(t,x,y,2+Math.floor(rand(i,5)*3),1,'#81795770')}}
+ ellipse(t,sanctuary.x,sanctuary.y,160,144,'#4d62615c');ellipse(t,sanctuary.x,sanctuary.y,143,128,'#85958b70');ellipse(t,sanctuary.x,sanctuary.y,125,110,'#667e735b');
+ for(let i=0;i<16;i++){const a=i/16*2*Math.PI;const x=sanctuary.x+Math.cos(a)*144,y=sanctuary.y+Math.sin(a)*129;rect(t,x-5,y-3,10,6,'#a9b5a0');}
  for(const p of [camp,shop,fortune,...relics,sanctuary]){
   ellipse(t,p.x,p.y+5,p.type==='sanctuary'?56:45,30,'#263f3e43');ellipse(t,p.x,p.y+4,p.type==='sanctuary'?48:39,25,'#a5a58b');
   ellipse(t,p.x,p.y+4,p.type==='sanctuary'?43:34,21,'#8e977e');
   for(let i=0;i<12;i++){const a=i/12*Math.PI*2,rx=p.type==='sanctuary'?47:38;rect(t,p.x+Math.cos(a)*rx-3,p.y+4+Math.sin(a)*24-2,5,3,'#c3c0a3')}
  }
 }
-makeWorld();
 let saved=null;
-function validSave(x){return x&&x.v===1&&Number.isFinite(x.x)&&Number.isFinite(x.y)&&x.x>=0&&x.y>=0&&x.x<W&&x.y<H&&landAt(x.x,x.y)&&Array.isArray(x.lit)&&Array.isArray(x.found)&&Array.isArray(x.fog)&&x.fog.length===FW*FH;}
+function validSave(x){return x&&x.v===1&&Number.isFinite(x.x)&&Number.isFinite(x.y)&&x.x>=0&&x.y>=0&&x.x<W&&x.y<H&&Array.isArray(x.lit)&&Array.isArray(x.found)&&Array.isArray(x.fog)&&x.fog.length===FW*FH;}
 function readSave(){try{const x=JSON.parse(localStorage.getItem(SAVE)||'null');return validSave(x)?x:null}catch{return null}}
 saved=readSave();
 let state,player,cam,mode='title',last=performance.now(),elapsed=0,toastTimer=0,nearby=null,dirty=false,saveTimer=0,lastMini=0;
-let enemies=[],projectiles=[],effects=[],attackHeld=false,attackCooldown=0,attackFlash=0,aimAngle=0,hurtCooldown=0,lastCombatHud='';
+let enemies=[],projectiles=[],effects=[],attackHeld=false,attackCooldown=0,attackFlash=0,aimAngle=0,hurtCooldown=0,lastCombatHud='',dashTimer=0,dashAngle=0,stamina=100,poisonTimer=0,poisonTick=0,boss=null;
 let ww=innerWidth,hh=innerHeight,zoom=1,dpr=1;
-function newState(){return {v:1,x:camp.x,y:camp.y+64,lit:[],found:[],fog:Array(FW*FH).fill(0),win:false,steps:0,coins:0,hp:100,owned:['blade'],equipped:'blade',drops:[],kills:0}}
-function load(s){state=validSave(s)?{...s,lit:[...new Set(s.lit.filter(x=>relics.some(r=>r.id===x)))],found:[...new Set(s.found.filter(x=>caches.some(r=>r.id===x)))],fog:s.fog.map(x=>x?1:0),steps:Number.isFinite(s.steps)?s.steps:0,win:!!s.win}:newState();state.coins=Number.isSafeInteger(state.coins)&&state.coins>=0?Math.min(state.coins,99999999):0;
- state.hp=Number.isFinite(state.hp)?clamp(state.hp,1,100):100;
- state.owned=[...new Set(['blade',...(Array.isArray(state.owned)?state.owned.filter(id=>weapons.some(w=>w.id===id)):[])])];
- state.equipped=state.owned.includes(state.equipped)?state.equipped:'blade';
- state.kills=Number.isSafeInteger(state.kills)&&state.kills>=0?state.kills:0;
- state.drops=Array.isArray(state.drops)?state.drops.filter(d=>d&&Number.isFinite(d.x)&&Number.isFinite(d.y)&&landAt(d.x,d.y)&&Number.isSafeInteger(d.amount)&&d.amount>0&&d.amount<=100):[];
- player={x:state.x,y:state.y,dir:1,walk:0,moving:false};cam={x:player.x,y:player.y};enemies=makeEnemies();projectiles=[];effects=[];attackCooldown=0;attackFlash=0;hurtCooldown=1.5;aimAngle=0;lastCombatHud='';reveal();updateHud();updateCombatHud()}
+function newState(){return {v:1,seed:newSeed(),level:1,x:camp.x,y:camp.y+64,lit:[],found:[],opened:[],fog:Array(FW*FH).fill(0),win:false,steps:0,coins:0,hp:100,owned:['blade'],equipped:'blade',drops:[],kills:0,xp:0,potions:3,bossActive:false,bossDefeated:false,history:[],totalCrates:0,totalLanterns:0,totalKeepsakes:0,deaths:0}}
+function numberOr(v,fallback=0,max=99999999){return Number.isSafeInteger(v)&&v>=0?Math.min(v,max):fallback}
+function playerRank(){return Math.min(20,1+Math.floor(Math.sqrt(state.xp/45)))}
+function maxHp(){return 100+(playerRank()-1)*9}
+function damageValue(w){return Math.round(w.damage*(1+(playerRank()-1)*.045))}
+function gainXP(amount){const old=playerRank();state.xp+=amount;if(playerRank()>old){state.hp=Math.min(maxHp(),state.hp+22);toast('Level '+playerRank()+' · stronger attacks and more health!');}dirty=true}
+
+function load(s){
+ const src=validSave(s)?s:newState(),legacy=!Number.isSafeInteger(src.seed);
+ configureWorld(legacy?0:src.seed,Number.isSafeInteger(src.level)?src.level:1);
+ state={...src,seed:worldSeed,level:worldStage,lit:[...new Set(src.lit.filter(x=>relics.some(r=>r.id===x)))],found:[...new Set(src.found.filter(x=>caches.some(r=>r.id===x)))],opened:[...new Set((Array.isArray(src.opened)?src.opened:[]).filter(x=>crates.some(r=>r.id===x)))],fog:src.fog.map(x=>x?1:0),steps:Number.isFinite(src.steps)?src.steps:0};
+ state.coins=numberOr(src.coins);state.xp=numberOr(src.xp);state.kills=numberOr(src.kills);state.potions=numberOr(src.potions,3,99);state.deaths=numberOr(src.deaths);
+ state.history=Array.isArray(src.history)?src.history.filter(h=>h&&Number.isInteger(h.level)&&h.level>=1&&h.level<=3).slice(0,3):[];
+ state.totalCrates=numberOr(src.totalCrates,state.opened.length);state.totalLanterns=numberOr(src.totalLanterns,state.lit.length);state.totalKeepsakes=numberOr(src.totalKeepsakes,state.found.length);
+ state.bossDefeated=!legacy&&!!src.bossDefeated&&state.lit.length===relics.length;state.bossActive=!state.bossDefeated&&!!src.bossActive&&state.lit.length===relics.length;
+ state.win=worldStage===CHAPTERS.length&&state.bossDefeated&&!!src.win;
+ state.hp=Number.isFinite(src.hp)?clamp(src.hp,1,maxHp()):maxHp();state.owned=[...new Set(['blade',...(Array.isArray(src.owned)?src.owned.filter(id=>weapons.some(w=>w.id===id)):[])])];
+ state.equipped=state.owned.includes(src.equipped)?src.equipped:'blade';
+ state.drops=Array.isArray(src.drops)?src.drops.filter(d=>d&&Number.isFinite(d.x)&&Number.isFinite(d.y)&&landAt(d.x,d.y)&&Number.isSafeInteger(d.amount)&&d.amount>0&&d.amount<=1000):[];
+ const at=isWalkable(src.x,src.y)?{x:src.x,y:src.y}:{x:camp.x,y:camp.y+64};
+ player={...at,dir:1,walk:0,moving:false};cam={x:player.x,y:player.y};enemies=makeEnemies();projectiles=[];effects=[];boss=null;attackCooldown=0;attackFlash=0;hurtCooldown=1.5;aimAngle=0;dashTimer=0;stamina=100;poisonTimer=0;poisonTick=0;lastCombatHud='';
+ if(state.bossActive)spawnBoss();reveal();updateHud();updateCombatHud()
+}
 function save(){if(!state||mode==='title')return;state.x=player.x;state.y=player.y;try{localStorage.setItem(SAVE,JSON.stringify(state));saved=state;dirty=false}catch{}}
 function resize(){ww=innerWidth;hh=innerHeight;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(ww*dpr);canvas.height=Math.round(hh*dpr);zoom=ww<680?1.20:Math.min(1.85,Math.max(1.25,ww/860));c.imageSmoothingEnabled=false}
 window.addEventListener('resize',resize);resize();
-const landCells=[];for(let y=0;y<FH;y++)for(let x=0;x<FW;x++){if(landAt((x+.5)*FOG*TILE,(y+.5)*FOG*TILE))landCells.push(y*FW+x)}
 load(saved||newState());
 $('continue').hidden=!saved;
 function setMode(m){mode=m;keys.clear();attackHeld=false;resetStick();$('hud').hidden=m==='title';$('overlay').hidden=m==='play';$('titlePanel').hidden=m!=='title';$('panel').hidden=m==='title'||m==='play';if(m!=='play')$('near').hidden=true}
-function start(s){load(s);setMode('play');save();toast('Defeat wild creatures for coins. Visit the camp shop to upgrade.');}
+function start(s){load(s);setMode('play');save();if(state.win){showVictory()}else if(!state.introSeen){state.introSeen=true;save();showChapterIntro()}else toast(chapter().subtitle+' · Find the lanterns and prepare for the guardian.');}
 $('start').onclick=()=>{if(saved){openPanel('Start a new journey?','A NEW BEGINNING','<p>Your current journey will be replaced only if you confirm.</p><div class="panel-actions"><button class="primary" id="confirmNew">Start new journey <span>→</span></button><button class="secondary" id="cancelNew">Keep current journey</button></div>','title');$('confirmNew').onclick=()=>start(newState());$('cancelNew').onclick=()=>setMode('title');}else start(newState())};
 $('continue').onclick=()=>start(saved);
 
@@ -136,49 +268,59 @@ $('continue').onclick=()=>start(saved);
 function percent(){return Math.min(100,Math.round(100*landCells.filter(i=>state.fog[i]).length/landCells.length))}
 function reveal(){let changed=false;const fx=player.x/(TILE*FOG),fy=player.y/(TILE*FOG);for(let y=Math.max(0,Math.floor(fy)-2);y<Math.min(FH,Math.floor(fy)+3);y++)for(let x=Math.max(0,Math.floor(fx)-2);x<Math.min(FW,Math.floor(fx)+3);x++){if(Math.hypot(x+.5-fx,y+.5-fy)<1.48&&!state.fog[y*FW+x]){state.fog[y*FW+x]=1;changed=true}}if(changed)dirty=true;return changed}
 function updateHud(){
- $('region').textContent=regionAt(player.x,player.y);$('counter').textContent=state.lit.length+' / 6 lanterns';$('explored').textContent=percent()+'% explored';$('progress').style.width=percent()+'%';updateCombatHud();
- $('objective').textContent=state.win?'Veil shines again. Explore freely.':state.lit.length===6?'Return to the Heart of Veil.':'Find the six lost lanterns.';
+ $('region').textContent=regionAt(player.x,player.y);$('counter').textContent=state.lit.length+' / '+relics.length+' lanterns';$('chapterHud').textContent=chapter().subtitle;$('mapIsland').textContent=chapter().name.toUpperCase();$('explored').textContent=percent()+'% explored';$('progress').style.width=percent()+'%';updateCombatHud();
+ $('objective').textContent=state.win?'The dawn is restored. Explore freely.':state.bossDefeated?'The next realm awaits.':state.bossActive?'Defeat '+chapter().guardian+'.':state.lit.length===relics.length?'Visit '+sanctuary.name+'.':'Awaken the '+relics.length+' lost lanterns.';
  $('lanterns').replaceChildren(...relics.map(r=>{const el=document.createElement('div');el.className='lantern'+(state.lit.includes(r.id)?' lit':'');el.title=r.name;return el}));
 }
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('visible');toastTimer=3.0}
 function isWalkable(x,y){if(x<12||y<12||x>W-12||y>H-12)return false;for(const [a,b] of [[0,0],[7,0],[-7,0],[0,7],[0,-7]])if(!landAt(x+a,y+b))return false;
- for(const o of blockers)if(Math.abs(x-o.x)<19&&Math.abs(y-o.y)<19&&Math.hypot(x-o.x,y-o.y)<o.r+5)return false;return true}
+ for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const arr=blockerGrid.get((Math.floor(x/64)+dx)+','+(Math.floor(y/64)+dy))||[];for(const o of arr)if(Math.abs(x-o.x)<19&&Math.abs(y-o.y)<19&&Math.hypot(x-o.x,y-o.y)<o.r+5)return false}return true}
 const keys=new Set();let joy={x:0,y:0,id:null};
 function resetStick(){joy={x:0,y:0,id:null};$('stick').style.transform='none'}
 function moveStick(e){const r=$('joystick').getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,limit=r.width*.31,l=Math.hypot(dx,dy),f=l>limit?limit/l:1;joy.x=dx*f/limit;joy.y=dy*f/limit;$('stick').style.transform='translate('+dx*f+'px,'+dy*f+'px)'}
 $('joystick').addEventListener('pointerdown',e=>{if(mode!=='play'||joy.id!==null)return;e.preventDefault();joy.id=e.pointerId;$('joystick').setPointerCapture(e.pointerId);moveStick(e)});$('joystick').addEventListener('pointermove',e=>{if(joy.id===e.pointerId)moveStick(e)});for(const ev of ['pointerup','pointercancel','lostpointercapture'])$('joystick').addEventListener(ev,e=>{if(joy.id===e.pointerId)resetStick()});
 const moveKeys=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'];
-window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(e.target instanceof HTMLButtonElement&&(k===' '||k==='enter'))return;if(moveKeys.includes(k)||['e','m','j','i','escape',' '].includes(k)){e.preventDefault()}if(e.repeat&& !moveKeys.includes(k))return;
- if(mode==='play'){if(moveKeys.includes(k))keys.add(k);else if(k===' '){keys.add(k);attack()}else if(k==='e')interact();else if(k==='m')showMap();else if(k==='j')showJournal();else if(k==='i')showInventory();else if(k==='escape')pause();}
+window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(e.target instanceof HTMLButtonElement&&(k===' '||k==='enter'))return;if(moveKeys.includes(k)||['e','m','j','i','q','shift','escape',' '].includes(k)){e.preventDefault()}if(e.repeat&& !moveKeys.includes(k))return;
+ if(mode==='play'){if(moveKeys.includes(k))keys.add(k);else if(k===' '){keys.add(k);attack()}else if(k==='e')interact();else if(k==='q')usePotion();else if(k==='shift')dash();else if(k==='m')showMap();else if(k==='j')showJournal();else if(k==='i')showInventory();else if(k==='escape')pause();}
  else if(k==='escape'&&mode!=='title')closePanel();else if(k==='m'&&mode==='map')closePanel();else if(k==='j'&&mode==='journal')closePanel();else if(k==='i'&&mode==='inventory')closePanel();});
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>{keys.clear();attackHeld=false;resetStick();save()});document.addEventListener('visibilitychange',()=>{if(document.hidden){keys.clear();attackHeld=false;resetStick();save()}});window.addEventListener('pagehide',save);
 $('attack').addEventListener('pointerdown',e=>{if(mode==='play'){e.preventDefault();attackHeld=true;$('attack').setPointerCapture(e.pointerId);attack()}});
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])$('attack').addEventListener(ev,()=>{attackHeld=false});
  $('attack').onclick=attack;canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button===0)attack()});
- $('weaponsButton').onclick=showInventory;$('interact').onclick=interact;$('mapButton').onclick=showMap;$('journalButton').onclick=showJournal;$('pauseButton').onclick=pause;
+ $('dash').onclick=dash;$('potion').onclick=usePotion;$('potionButton').onclick=usePotion;$('weaponsButton').onclick=showInventory;$('interact').onclick=interact;$('mapButton').onclick=showMap;$('journalButton').onclick=showJournal;$('pauseButton').onclick=pause;
 let returnMode='play';
 function openPanel(title,eyebrow,html,from='play',m='dialog'){returnMode=from;setMode(m);$('panelTitle').textContent=title;$('panelEyebrow').textContent=eyebrow;$('panelContent').innerHTML=html;$('close').focus({preventScroll:true});if(from!=='title')save()}
 function closePanel(){setMode(returnMode);document.activeElement?.blur();if(mode==='play')updateNearby()}
 $('close').onclick=closePanel;
-function showMap(){if(mode!=='play')return;openPanel('Isle of Veil','EXPLORER’S MAP','<canvas id="bigMap" class="world-map" width="648" height="492" aria-label="Map of Veil"></canvas><div class="map-legend"><span><b>●</b> You</span><span><b>◆</b> Lantern</span><span>◇ Unlit lantern</span><span>✦ Sanctuary</span><span>■ Shop / fortune table</span></div><p class="note">Darkened areas are unexplored. Follow the winding roads to each lantern.</p>','play','map');drawMap($('bigMap').getContext('2d'),true)}
-function showJournal(){if(mode!=='play')return;openPanel('The field journal','DISCOVERIES', '<p>'+state.lit.length+' of 6 lanterns recovered · '+state.found.length+' of 6 hidden keepsakes found · '+state.kills+' creatures defeated.</p>'+relics.map(r=>'<div class="journal-entry'+(state.lit.includes(r.id)?'':' locked')+'"><div class="journal-icon">'+(state.lit.includes(r.id)?'✦':'◇')+'</div><div><h3>'+r.name+'</h3><p>'+(state.lit.includes(r.id)?r.story:'Unlit · '+r.region)+'</p></div></div>').join('')+'<h3 style="margin-top:22px">Keepsakes</h3>'+caches.map(r=>'<div class="journal-entry'+(state.found.includes(r.id)?'':' locked')+'"><div class="journal-icon">'+(state.found.includes(r.id)?'✧':'·')+'</div><div><h3>'+(state.found.includes(r.id)?r.name:'Unknown keepsake')+'</h3><p>'+(state.found.includes(r.id)?r.story:'Search away from the roads.')+'</p></div></div>').join(''),'play','journal')}
-function pause(){if(mode!=='play')return;openPanel('Take a moment','JOURNEY PAUSED','<p>Your discoveries and position are saved automatically on this device.</p><div class="panel-actions"><button id="resume" class="primary">Resume journey <span>→</span></button><button id="help" class="secondary">How to play</button><button id="title" class="secondary">Return to title</button></div>','play','pause');$('resume').onclick=closePanel;$('help').onclick=()=>{openPanel('How to play','FIELD GUIDE','<p><b>Move:</b> WASD or arrow keys. On touchscreens, use the joystick.</p><p><b>Interact:</b> Press E or tap Interact near a lantern, merchant, fortune table or keepsake.</p><p><b>Map:</b> Press M or use the Map button. Open the journal with J. Your objective is to awaken six lanterns, then visit the Heart of Veil.</p><p><b>Combat:</b> Press Space, click the world, or use Attack. Your weapon targets nearby enemies. Walk over dropped coins to collect them. Buy weapons at the camp shop and equip them in your inventory (I).</p><p><b>Health:</b> Return to camp to recover. If you fall, you wake at camp without losing your gear or coins.</p><p><b>Fortune table:</b> Optional coin toss with a 50% chance of doubling your stake. It uses only earned game coins.</p>','play','help')};$('title').onclick=()=>{save();$('continue').hidden=!readSave();setMode('title')}}
-function updateNearby(){nearby=null;let d=Infinity;for(const p of places){if(p.type==='cache'&&state.found.includes(p.id))continue;const dd=dist(player,p);if(dd<d&&dd<(p.type==='cache'?47:59)){d=dd;nearby=p}}$('near').hidden=!nearby||mode!=='play';if(nearby){const p=nearby;$('nearText').textContent=p.type==='cache'?'Inspect keepsake':p.type==='relic'?(state.lit.includes(p.id)?'Read '+p.name:'Light '+p.name):p.type==='sanctuary'?'Visit the Heart of Veil':p.type==='shop'?'Browse weapons':p.type==='fortune'?'Visit fortune table':'Read camp sign';}}
-function interact(){if(mode!=='play')return;updateNearby();const p=nearby;if(!p){toast('Move closer to a lantern, merchant or keepsake.');return}
- if(p.type==='shop'){showShop();return}if(p.type==='fortune'){showFortune();return}
- if(p.type==='relic'){const fresh=!state.lit.includes(p.id);if(fresh){state.lit.push(p.id);updateHud();save()}openPanel(p.name,fresh?'LANTERN AWAKENED':'LANTERN JOURNAL','<div class="lore-symbol" style="color:'+p.color+'">✦</div><p>'+p.story+'</p><p class="note">'+state.lit.length+' / 6 lanterns lit'+(state.lit.length===6?' · The Heart of Veil is ready.':'')+'</p><div class="panel-actions"><button class="primary" id="next">Continue exploring <span>→</span></button></div>');$('next').onclick=()=>{closePanel();if(fresh)toast('Lantern awakened · '+p.region)};return}
- if(p.type==='cache'){state.found.push(p.id);save();openPanel(p.name,'KEEPSAKE DISCOVERED','<div class="lore-symbol">✧</div><p>'+p.story+'</p><p class="note">'+state.found.length+' / 6 keepsakes found</p><div class="panel-actions"><button class="primary" id="next">Continue exploring <span>→</span></button></div>');$('next').onclick=closePanel;return}
- if(p.type==='camp'){openPanel('Wayfarer’s Camp','WELCOME, TRAVELLER','<p>Six ancient lanterns lie scattered across the island. Follow the roads and awaken each one. Once all six are lit, visit the Heart of Veil in the south.</p><p>The camp is safe. Kill wild creatures, pick up their coins, and visit the Iron Lantern shop west of the campfire. The fortune table is to the east. Return to camp to recover health.</p>');return}
- if(state.lit.length<6){openPanel('The Heart of Veil','DORMANT SANCTUARY','<div class="lore-symbol">◇</div><p>The ancient altar lies silent. Awaken the remaining '+(6-state.lit.length)+' lantern'+(state.lit.length===5?'':'s')+' to restore its light.</p>');return}
- state.win=true;updateHud();save();openPanel('Veil shines again','JOURNEY COMPLETE','<div class="lore-symbol">✦</div><p>The six lights rise over the island. A warmth you have not felt before settles over Veil, and the old roads glow again. Every lantern carries a memory. Now, so do you.</p><div class="stats"><div class="stat"><b>6/6</b><span>LANTERNS</span></div><div class="stat"><b>'+state.found.length+'/6</b><span>KEEPSAKES</span></div><div class="stat"><b>'+percent()+'%</b><span>EXPLORED</span></div></div><div class="panel-actions"><button class="primary" id="next">Keep exploring <span>→</span></button></div>');$('next').onclick=closePanel;
+function showMap(){if(mode!=='play')return;openPanel(chapter().name,'EXPLORER’S MAP','<canvas id="bigMap" class="world-map" width="648" height="492" aria-label="Map of the current island"></canvas><div class="map-legend"><span><b>●</b> You</span><span><b>◆</b> Lantern</span><span>◇ Unlit lantern</span><span>✦ Sanctuary</span><span>■ Shop / fortune table</span><span>◈ Discovered crate</span></div><p class="note">Darkened areas are unexplored. Follow the winding roads to each lantern. World seed: '+(state.seed||'Classic')+'.</p>','play','map');drawMap($('bigMap').getContext('2d'),true)}
+function showJournal(){if(mode!=='play')return;openPanel('The field journal','DISCOVERIES', '<p>'+state.lit.length+' of '+relics.length+' lanterns recovered · '+state.found.length+' of '+caches.length+' hidden keepsakes · '+state.kills+' creatures defeated.</p><p>'+chapter().story+'</p>'+state.history.map(h=>'<div class="journal-entry"><div class="journal-icon">✦</div><div><h3>'+CHAPTERS[h.level-1].name+'</h3><p>'+CHAPTERS[h.level-1].victory+'</p></div></div>').join('')+relics.map(r=>'<div class="journal-entry'+(state.lit.includes(r.id)?'':' locked')+'"><div class="journal-icon">'+(state.lit.includes(r.id)?'✦':'◇')+'</div><div><h3>'+r.name+'</h3><p>'+(state.lit.includes(r.id)?r.story:'Unlit · '+r.region)+'</p></div></div>').join('')+'<h3 style="margin-top:22px">Keepsakes</h3>'+caches.map(r=>'<div class="journal-entry'+(state.found.includes(r.id)?'':' locked')+'"><div class="journal-icon">'+(state.found.includes(r.id)?'✧':'·')+'</div><div><h3>'+(state.found.includes(r.id)?r.name:'Unknown keepsake')+'</h3><p>'+(state.found.includes(r.id)?r.story:'Search away from the roads.')+'</p></div></div>').join(''),'play','journal')}
+function pause(){if(mode!=='play')return;openPanel('Take a moment','JOURNEY PAUSED','<p>Your discoveries and position are saved automatically on this device.</p><div class="panel-actions"><button id="resume" class="primary">Resume journey <span>→</span></button><button id="help" class="secondary">How to play</button><button id="title" class="secondary">Return to title</button></div>','play','pause');$('resume').onclick=closePanel;$('help').onclick=()=>{openPanel('How to play','FIELD GUIDE','<p><b>Move:</b> WASD or arrow keys. On touchscreens, use the joystick.</p><p><b>Interact:</b> Press E or tap Interact near a lantern, merchant, fortune table or keepsake.</p><p><b>Map:</b> Press M or use the Map button. Open the journal with J. Awaken every lantern on the current island, challenge its guardian at the sanctuary, and travel to the next chapter.</p><p><b>Combat:</b> Press Space, click the world, or use Attack. Your weapon targets nearby enemies. Walk over dropped coins to collect them. Buy weapons at the camp shop and equip them in your inventory (I).</p><p><b>Health:</b> Return to camp to recover. If you fall, you wake at camp without losing your gear or coins. Press Q to drink a healing potion, Shift to dash through danger. Gain experience to improve health and damage. Loot chests contain supplies and rare weapons.</p><p><b>Fortune table:</b> Optional coin toss with a 50% chance of doubling your stake. It uses only earned game coins.</p>','play','help')};$('title').onclick=()=>{save();$('continue').hidden=!readSave();setMode('title')}}
+function updateNearby(){nearby=null;let d=Infinity;for(const p of places){if(p.type==='cache'&&state.found.includes(p.id)||p.type==='crate'&&state.opened.includes(p.id)||p.type==='sanctuary'&&state.bossActive)continue;const dd=dist(player,p);if(dd<d&&dd<(p.type==='cache'?47:59)){d=dd;nearby=p}}$('near').hidden=!nearby||mode!=='play';if(nearby){const p=nearby;$('nearText').textContent=p.type==='crate'?'Open '+p.name:p.type==='cache'?'Inspect keepsake':p.type==='relic'?(state.lit.includes(p.id)?'Read '+p.name:'Light '+p.name):p.type==='sanctuary'?(state.bossDefeated?'Visit the passage':'Visit '+sanctuary.name):p.type==='shop'?'Browse weapons':p.type==='fortune'?'Visit fortune table':'Read camp sign';}}
+function interact(){
+ if(mode!=='play')return;updateNearby();const p=nearby;if(!p){toast('Move closer to a lantern, merchant or loot chest.');return}
+ if(p.type==='shop'){showShop();return}if(p.type==='fortune'){showFortune();return}if(p.type==='crate'){openCrate(p);return}
+ if(p.type==='relic'){const fresh=!state.lit.includes(p.id);if(fresh){state.lit.push(p.id);state.totalLanterns++;gainXP(25*worldStage);updateHud();save()}
+ openPanel(p.name,fresh?'LANTERN AWAKENED':'LANTERN JOURNAL','<div class="lore-symbol" style="color:'+p.color+'">✦</div><p>'+p.story+'</p><p class="note">'+state.lit.length+' / '+relics.length+' lanterns lit'+(state.lit.length===relics.length?' · The guardian is ready.':'')+'</p><div class="panel-actions"><button class="primary" id="next">Continue exploring <span>→</span></button></div>');$('next').onclick=()=>{closePanel();if(fresh)toast('Lantern awakened · '+p.region)};return}
+ if(p.type==='cache'){state.found.push(p.id);state.totalKeepsakes++;gainXP(12);save();openPanel(p.name,'KEEPSAKE DISCOVERED','<div class="lore-symbol">✧</div><p>'+p.story+'</p><p class="note">'+state.found.length+' / '+caches.length+' keepsakes found</p><div class="panel-actions"><button class="primary" id="next">Continue exploring <span>→</span></button></div>');$('next').onclick=closePanel;return}
+ if(p.type==='camp'){openPanel(chapter().name,chapter().subtitle,'<p>'+chapter().story+'</p><p>Awaken '+relics.length+' lanterns, then visit '+sanctuary.name+' to challenge '+chapter().guardian+'. The camp is safe and heals you. Buy weapons to the west; the fortune table is to the east.</p><p>Press Shift to dash, Q for potions. Explore for crates and hidden keepsakes.</p>');return}
+ if(state.lit.length<relics.length){openPanel(sanctuary.name,'DORMANT SANCTUARY','<div class="lore-symbol">◇</div><p>Awaken the remaining '+(relics.length-state.lit.length)+' lanterns to restore the altar and challenge its guardian.</p>');return}
+ if(state.bossDefeated){if(worldStage===CHAPTERS.length)showVictory();else showPassage();return}
+ if(state.bossActive){toast('The guardian is awake. Defeat it to continue.');return}
+ openPanel(chapter().guardian,'THE GUARDIAN AWAKENS','<div class="lore-symbol">♜</div><p>'+chapter().story+'</p><p>Prepare for the guardian’s sweeping strikes and waves of projectiles. Watch its attack warnings, dodge with Shift, and use healing potions with Q.</p><div class="panel-actions"><button class="primary" id="challenge">Challenge guardian <span>→</span></button><button class="secondary" id="prepare">Prepare first</button></div>');
+ $('challenge').onclick=()=>{closePanel();activateBoss()};$('prepare').onclick=closePanel;
 }
+
 function drawMap(ctx,big=false){const w=ctx.canvas.width,h=ctx.canvas.height,sx=w/W,sy=h/H;ctx.imageSmoothingEnabled=false;ctx.drawImage(baseMap,0,0,w,h);for(let yy=0;yy<FH;yy++)for(let xx=0;xx<FW;xx++)if(!state.fog[yy*FW+xx])rect(ctx,xx*FOG*TILE*sx,yy*FOG*TILE*sy,Math.ceil(FOG*TILE*sx)+1,Math.ceil(FOG*TILE*sy)+1,'#081e2bb8');
- for(const p of [...relics,sanctuary]){const x=p.x*sx,y=p.y*sy,lit=state.lit.includes(p.id)||p.type==='sanctuary'&&state.win,r=big?6:3;poly(ctx,[[x,y-r],[x+r,y],[x,y+r],[x-r,y]],lit?'#f4cb76':p.type==='sanctuary'?'#d8dcf0':'#b9cbbd');if(!lit)poly(ctx,[[x,y-r+2],[x+r-2,y],[x,y+r-2],[x-r+2,y]],'#263b3d');if(big){ctx.font='11px Georgia';ctx.textAlign='center';ctx.textBaseline='top';ctx.fillStyle='#061d23';ctx.fillText(p.name,x+1,y+9);ctx.fillStyle='#f0e2b9';ctx.fillText(p.name,x,y+8)}}if(big){ctx.font='11px Georgia';ctx.textAlign='center';ctx.fillStyle='#d7ead8';ctx.fillText('Wayfarer’s Camp',camp.x*sx,camp.y*sy-15)}
+ for(const p of [...relics,sanctuary]){const x=p.x*sx,y=p.y*sy,lit=state.lit.includes(p.id)||p.type==='sanctuary'&&state.bossDefeated,r=big?6:3;poly(ctx,[[x,y-r],[x+r,y],[x,y+r],[x-r,y]],lit?'#f4cb76':p.type==='sanctuary'?'#d8dcf0':'#b9cbbd');if(!lit)poly(ctx,[[x,y-r+2],[x+r-2,y],[x,y+r-2],[x-r+2,y]],'#263b3d');if(big){ctx.font='11px Georgia';ctx.textAlign='center';ctx.textBaseline='top';ctx.fillStyle='#061d23';ctx.fillText(p.name,x+1,y+9);ctx.fillStyle='#f0e2b9';ctx.fillText(p.name,x,y+8)}}if(big){ctx.font='11px Georgia';ctx.textAlign='center';ctx.fillStyle='#d7ead8';ctx.fillText('Wayfarer’s Camp',camp.x*sx,camp.y*sy-15)}
  for(const p of [shop,fortune]){const x=p.x*sx,y=p.y*sy;rect(ctx,x-(big?3:2),y-(big?3:2),big?6:4,big?6:4,p.type==='shop'?'#f0c482':'#d7c2ef');if(big){ctx.fillStyle='#f1dcb7';ctx.font='10px Georgia';ctx.textAlign=p.type==='shop'?'right':'left';ctx.fillText(p.type==='shop'?'Shop':'Fortune',x+(p.type==='shop'?-5:5),y+3)}}
+ for(const p of crates){const i=Math.floor(p.y/(FOG*TILE))*FW+Math.floor(p.x/(FOG*TILE));if(state.fog[i]&&!state.opened.includes(p.id)){const x=p.x*sx,y=p.y*sy;rect(ctx,x-2,y-2,4,4,p.rarity==='epic'?'#f0a8ee':'#e5bf7c')}}
+ if(boss&&boss.hp>0){const x=boss.x*sx,y=boss.y*sy;circle(ctx,x,y,big?5:3,'#ec827b')}
  circle(ctx,player.x*sx,player.y*sy,big?5:3,'#f7d58a');circle(ctx,player.x*sx,player.y*sy,big?2:1,'#fff6d8');}
 function shadow(ctx,x,y,r){ellipse(ctx,x+3,y+3,r,r*.43,'#101f2449')}
 function drawObject(o){
  const x=Math.round(o.x),y=Math.round(o.y),s=o.size||8;
+ if(o.type==='reeds'){for(let i=0;i<5;i++){const dx=Math.round(Math.sin(i*2.7)*7),dy=Math.round(Math.cos(i*1.9)*4);rect(c,x+dx,y+dy-6,1,11,o.pal.grass);rect(c,x+dx-1,y+dy-8,3,4,'#bbc6b0')}return}
+ if(o.type==='crystal'){shadow(c,x,y,7);poly(c,[[x-5,y],[x-8,y-7],[x-2,y-15],[x+2,y-7],[x+1,y+1]],'#9e7b9f');poly(c,[[x+1,y],[x+2,y-10],[x+7,y-14],[x+9,y-4],[x+5,y+1]],'#dab2b9');rect(c,x-3,y-10,2,7,'#e5c4d2');return}
  if(o.type==='flowers'){for(let i=0;i<5;i++){const dx=Math.round(Math.sin(i*2.7)*7),dy=Math.round(Math.cos(i*1.9)*4);rect(c,x+dx,y+dy,1,5,o.pal.grass);rect(c,x+dx-1,y+dy-1,3,3,o.seed>.92?'#e1b4be':'#e9d8a4')}return}
  if(o.type==='rock'){shadow(c,x,y,s);poly(c,[[x-s,y],[x-s+3,y-9],[x+2,y-s-3],[x+s,y-3],[x+s-2,y+2]],'#586b67');poly(c,[[x-s+3,y-9],[x+2,y-s-3],[x+s,y-3],[x-3,y-3]],'#a1aaa0');rect(c,x-4,y-6,5,2,'#c0c5ad');return}
  shadow(c,x,y,s+4);rect(c,x-3,y-18,6,20,'#5e4937');rect(c,x-3,y-18,2,20,'#927151');
@@ -188,10 +330,10 @@ function drawObject(o){
 }
 function glow(x,y,r,color){const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'#fff0');c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)}
 function drawPlace(p,time){const x=p.x,y=p.y;
- if(p.type==='shop'||p.type==='fortune'){drawMarket(p,time);return}
+ if(p.type==='shop'||p.type==='fortune'){drawMarket(p,time);return}if(p.type==='crate'){drawCrate(p,time);return}
  if(p.type==='cache'){if(state.found.includes(p.id))return;const bob=Math.sin(time*2.8+p.x)*2;shadow(c,x,y,6);rect(c,x-6,y-6,12,8,'#644e36');rect(c,x-5,y-7,10,4,'#ad9966');rect(c,x-1,y-5,2,4,'#f6db86');glow(x,y-8,20,'#eed88d55');poly(c,[[x,y-14+bob],[x+2,y-11+bob],[x,y-8+bob],[x-2,y-11+bob]],'#fbe5a3');return}
  if(p.type==='camp'){shadow(c,x,y,37);poly(c,[[x-29,y+4],[x-9,y-38],[x+12,y+4]],'#b8b08a');poly(c,[[x-9,y-38],[x+26,y-27],[x+40,y+4],[x+12,y+4]],'#8b936d');poly(c,[[x-21,y+3],[x-9,y-25],[x+1,y+3]],'#38473e');rect(c,x-9,y-40,2,44,'#e0c896');rect(c,x+35,y-30,2,36,'#6b6245');for(let i=0;i<8;i++){const a=i*Math.PI/4;circle(c,x+40+Math.cos(a)*11,y+20+Math.sin(a)*6,3,'#717c70')}glow(x+40,y+17,35,'#ffc07566');poly(c,[[x+35,y+21],[x+41,y+8+Math.sin(time*9)*3],[x+45,y+21]],'#e4a654');poly(c,[[x+39,y+21],[x+42,y+13],[x+44,y+21]],'#ffe0a0');return}
- const shrine=p.type==='sanctuary',lit=shrine?state.win:state.lit.includes(p.id),color=shrine?'#ffe9a4':p.color,sz=shrine?1.35:1; c.save();c.translate(x,y);c.scale(sz,sz);shadow(c,0,0,29);poly(c,[[-25,3],[-25,-5],[-13,-11],[13,-11],[25,-5],[25,3]],'#596d68');poly(c,[[-25,-5],[-13,-11],[13,-11],[25,-5],[13,1],[-13,1]],'#9ba99c');rect(c,-21,-4,42,3,'#b4bda6');rect(c,-16,-11,32,8,'#6d8078');rect(c,-12,-30,24,20,'#778b80');rect(c,-10,-30,6,19,'#9bada0');rect(c,6,-29,6,19,'#4e6864');rect(c,-15,-33,30,4,'#aab5a5');rect(c,-14,-36,28,3,'#697d75');rect(c,-9,-54,18,18,'#354b4a');rect(c,-6,-52,12,14,lit?color:'#6c8177');rect(c,-7,-53,3,15,'#aab3a4');rect(c,5,-53,2,15,'#aab3a4');poly(c,[[-14,-54],[0,-65],[14,-54]],'#b7aa80');rect(c,-8,-57,16,2,'#d4c49a');
+ const shrine=p.type==='sanctuary',lit=shrine?state.bossDefeated:state.lit.includes(p.id),color=shrine?'#ffe9a4':p.color,sz=shrine?1.35:1; c.save();c.translate(x,y);c.scale(sz,sz);shadow(c,0,0,29);poly(c,[[-25,3],[-25,-5],[-13,-11],[13,-11],[25,-5],[25,3]],'#596d68');poly(c,[[-25,-5],[-13,-11],[13,-11],[25,-5],[13,1],[-13,1]],'#9ba99c');rect(c,-21,-4,42,3,'#b4bda6');rect(c,-16,-11,32,8,'#6d8078');rect(c,-12,-30,24,20,'#778b80');rect(c,-10,-30,6,19,'#9bada0');rect(c,6,-29,6,19,'#4e6864');rect(c,-15,-33,30,4,'#aab5a5');rect(c,-14,-36,28,3,'#697d75');rect(c,-9,-54,18,18,'#354b4a');rect(c,-6,-52,12,14,lit?color:'#6c8177');rect(c,-7,-53,3,15,'#aab3a4');rect(c,5,-53,2,15,'#aab3a4');poly(c,[[-14,-54],[0,-65],[14,-54]],'#b7aa80');rect(c,-8,-57,16,2,'#d4c49a');
  if(lit){glow(0,-45,60,color+'55');glow(0,-45,20,color+'aa');const b=Math.sin(time*3+p.x)*2;poly(c,[[0,-51+b],[5,-45+b],[0,-39+b],[-5,-45+b]],'#fff9cd');for(let i=0;i<4;i++){const a=time*.8+i*1.7;circle(c,Math.cos(a)*20,-42+Math.sin(a*1.8)*16,1.3,color)}}
  else {const b=Math.sin(time*2+p.x)*3;poly(c,[[0,-77+b],[4,-72+b],[0,-67+b],[-4,-72+b]],'#e2d9a8');glow(0,-73+b,16,'#e5d6a440')}
  c.restore();
@@ -201,23 +343,23 @@ function drawPlayer(time){const x=Math.round(player.x),y=Math.round(player.y),b=
  else{rect(c,-2,0,4,10,'#694f36');rect(c,-5,-2,10,3,'#d7b97e');if(weapon.kind==='axe'){rect(c,-2,-19,4,18,'#8e7450');poly(c,[[-1,-21],[10,-20],[14,-12],[4,-9],[-1,-12]],weapon.color)}else{rect(c,-2,-(weapon.kind==='spear'?25:16),4,weapon.kind==='spear'?24:15,weapon.color);poly(c,[[-2,-16],[0,-21],[2,-16]],weapon.color)}}c.restore();c.restore();
  if(hurtCooldown>.28&&Math.floor(time*15)%2===0){ellipse(c,x,y-13,13,16,'#f3a5a438')}}
 function render(time){
- c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle='#2d5a69';c.fillRect(0,0,ww,hh);c.save();c.translate(ww/2,hh/2);c.scale(zoom,zoom);const cx=Math.round(cam.x),cy=Math.round(cam.y);c.translate(-cx,-cy);c.imageSmoothingEnabled=false;
+ c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=worldStage===3?'#594e62':worldStage===2?'#305570':'#2d5a69';c.fillRect(0,0,ww,hh);c.save();c.translate(ww/2,hh/2);c.scale(zoom,zoom);const cx=Math.round(cam.x),cy=Math.round(cam.y);c.translate(-cx,-cy);c.imageSmoothingEnabled=false;
  const left=cx-ww/zoom/2-90,right=cx+ww/zoom/2+90,top=cy-hh/zoom/2-90,bottom=cy+hh/zoom/2+90;
  c.drawImage(terrain,0,0);
  const stack=objects.filter(o=>o.x>left&&o.x<right&&o.y>top&&o.y<bottom).concat(places.filter(o=>o.x>left&&o.x<right&&o.y>top&&o.y<bottom),enemies.filter(o=>o.hp>0&&o.x>left&&o.x<right&&o.y>top&&o.y<bottom),[{...player,type:'player'}]).sort((a,b)=>a.y-b.y);
  for(const d of state.drops)if(d.x>left&&d.x<right&&d.y>top&&d.y<bottom)drawCoinDrop(d,time);
- for(const o of stack){if(o.type==='player')drawPlayer(time);else if(o.type==='enemy')drawEnemy(o,time);else if(['relic','cache','camp','sanctuary','shop','fortune'].includes(o.type))drawPlace(o,time);else drawObject(o)}
+ for(const o of stack){if(o.type==='player')drawPlayer(time);else if(o.type==='enemy')drawEnemy(o,time);else if(['relic','cache','camp','sanctuary','shop','fortune','crate'].includes(o.type))drawPlace(o,time);else drawObject(o)}
  drawCombatEffects(time);
  // Living motes drift above the forest paths.
- for(let i=0;i<30;i++){const x=cx+Math.sin(i*12.7+time*.13)*ww/(zoom*1.6),y=cy+Math.cos(i*7.1+time*.16)*hh/(zoom*1.6);if(landAt(x,y)){const a=.18+.28*(.5+.5*Math.sin(time*1.2+i));circle(c,x,y,i%6===0?1.7:1,'rgba(249,231,165,'+a+')')}}
+ for(let i=0;i<30;i++){const x=cx+Math.sin(i*12.7+time*.13)*ww/(zoom*1.6),y=cy+Math.cos(i*7.1+time*.16)*hh/(zoom*1.6);if(landAt(x,y)){const a=.18+.28*(.5+.5*Math.sin(time*1.2+i));circle(c,x,y,i%6===0?1.7:1,(worldStage===2?'rgba(181,224,234,':worldStage===3?'rgba(247,181,137,':'rgba(249,231,165,')+a+')')}}
  c.restore();
 }
 function tick(now){let dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;elapsed+=dt;
  if(mode==='play'){
   let dx=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+joy.x,dy=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0)+joy.y;
-  let n=Math.hypot(dx,dy);if(n>1){dx/=n;dy/=n}if(n>.06){let nx=player.x+dx*145*dt,ny=player.y+dy*145*dt,oldX=player.x,oldY=player.y;if(isWalkable(nx,player.y))player.x=nx;if(isWalkable(player.x,ny))player.y=ny;player.moving=Math.hypot(player.x-oldX,player.y-oldY)>.01;player.walk+=dt;state.steps+=Math.hypot(player.x-oldX,player.y-oldY);if(Math.abs(dx)>.1)player.dir=dx>0?1:-1;if(attackFlash<=0)aimAngle=Math.atan2(dy,dx);dirty=true;if(reveal())updateHud()}else player.moving=false;
+  let n=Math.hypot(dx,dy);if(n>1){dx/=n;dy/=n}let speed=145;if(dashTimer>0){dx=Math.cos(dashAngle);dy=Math.sin(dashAngle);n=1;speed=350;dashTimer=Math.max(0,dashTimer-dt)}if(n>.06){let nx=player.x+dx*speed*dt,ny=player.y+dy*speed*dt,oldX=player.x,oldY=player.y;if(isWalkable(nx,player.y))player.x=nx;if(isWalkable(player.x,ny))player.y=ny;player.moving=Math.hypot(player.x-oldX,player.y-oldY)>.01;player.walk+=dt;state.steps+=Math.hypot(player.x-oldX,player.y-oldY);if(Math.abs(dx)>.1)player.dir=dx>0?1:-1;if(attackFlash<=0)aimAngle=Math.atan2(dy,dx);dirty=true;if(reveal())updateHud()}else player.moving=false;
   updateCombat(dt);
-  const f=1-Math.exp(-dt*8);cam.x+=(player.x-cam.x)*f;cam.y+=(player.y-cam.y)*f;updateNearby();$('region').textContent=regionAt(player.x,player.y);
+  const f=1-Math.exp(-dt*8);cam.x+=(player.x-cam.x)*f;cam.y+=(player.y-cam.y)*f;updateNearby();$('region').textContent=regionAt(player.x,player.y);$('mapIsland').textContent=chapter().name.toUpperCase();
   if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('visible')}
   saveTimer+=dt;if(saveTimer>2){saveTimer=0;if(dirty)save()}
   lastMini+=dt;if(lastMini>=.16){drawMap(mini);lastMini=0}
@@ -227,9 +369,9 @@ function tick(now){let dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;ela
 // Combat, merchants and the game-only currency economy.
 function currentWeapon(){return weapons.find(w=>w.id===state.equipped)||weapons[0]}
 function updateCombatHud(){
- const w=currentWeapon(),hp=Math.ceil(state.hp),key=[hp,state.coins,w.id].join('/');
+ const w=currentWeapon(),hp=Math.ceil(state.hp),rank=playerRank(),key=[hp,maxHp(),state.coins,w.id,rank,state.xp,state.potions,Math.floor(stamina),Math.ceil(poisonTimer),boss?Math.ceil(boss.hp):0,boss&&dist(player,boss)<=420?'near':'far'].join('/');
  if(key===lastCombatHud)return;lastCombatHud=key;
- $('hpValue').textContent=hp+' / 100';$('healthBar').style.width=state.hp+'%';
+ $('hpValue').textContent=hp+' / '+maxHp();$('healthBar').style.width=(state.hp/maxHp()*100)+'%';$('heroRank').textContent='LV '+rank;$('xpBar').style.width=(rank>=20?100:clamp((state.xp-45*(rank-1)*(rank-1))/(45*(rank*rank-(rank-1)*(rank-1)))*100,0,100))+'%';$('staminaBar').style.width=stamina+'%';$('potionCount').textContent=state.potions;$('potionButton').disabled=state.potions<=0||state.hp>=maxHp()&&poisonTimer<=0;$('statusEffect').textContent=poisonTimer>0?'POISONED':'';$('bossHud').hidden=!boss||boss.hp<=0||dist(player,boss)>420;if(boss&&boss.hp>0){$('bossName').textContent=chapter().guardian+' · PHASE '+bossPhase(boss);$('bossHealth').style.width=(boss.hp/boss.maxHp*100)+'%';$('bossHP').textContent=Math.ceil(boss.hp)+' / '+boss.maxHp;}
  $('coins').textContent=state.coins.toLocaleString('en-US');$('weaponName').textContent=w.name;$('weaponIcon').textContent=w.icon;
 }
 function makeEnemies(){
@@ -239,10 +381,10 @@ function makeEnemies(){
   for(let r=0;r<=7&&!chosen;r++){
    for(let i=0;i<Math.max(1,r*8);i++){
     const a=2*Math.PI*i/Math.max(1,r*8),x=home.x+Math.cos(a)*r*12,y=home.y+Math.sin(a)*r*12;
-    if(isWalkable(x,y)&&dist({x,y},camp)>SAFE_RADIUS+60&&places.every(p=>dist({x,y},p)>48)&&list.every(p=>dist({x,y},p)>33)){chosen={x,y};break}
+    if(isWalkable(x,y)&&dist({x,y},camp)>SAFE_RADIUS+60&&dist({x,y},sanctuary)>180&&places.every(p=>dist({x,y},p)>48)&&list.every(p=>dist({x,y},p)>33)){chosen={x,y};break}
    }
   }
-  if(chosen){const k=enemyKinds[kind];list.push({...chosen,homeX:chosen.x,homeY:chosen.y,type:'enemy',kind,hp:k.hp,respawn:0,windup:0,cooldown:rand(tx,ty,33)*.5,flash:0,dir:1,active:false,seed:rand(tx,ty,43),move:0})}
+  if(chosen){const k=enemyStats(kind,chosen);list.push({...chosen,homeX:chosen.x,homeY:chosen.y,type:'enemy',kind,stats:k,hp:k.hp,maxHp:k.hp,respawn:0,windup:0,cooldown:rand(tx,ty,33)*.5,flash:0,dir:1,active:false,seed:rand(tx,ty,43),move:0})}
  }
  return list;
 }
@@ -258,56 +400,58 @@ function moveEnemy(e,dx,dy,amount){
  return false;
 }
 function resetEnemy(e){
- e.x=e.homeX;e.y=e.homeY;e.hp=enemyKinds[e.kind].hp;e.respawn=0;e.windup=0;e.cooldown=.5;e.flash=0;e.active=false;e.move=0;
+ e.x=e.homeX;e.y=e.homeY;e.hp=e.maxHp;e.respawn=0;e.windup=0;e.cooldown=.5;e.flash=0;e.active=false;e.move=0;
 }
 function floatText(x,y,text,color='#ffdf99'){effects.push({kind:'text',x,y,text,color,life:.85,max:.85})}
 function hitEnemy(e,damage,angle){
- if(e.hp<=0)return;
+ if(e.hp<=0||e.kind==='boss'&&dist(player,sanctuary)>340)return;
  e.hp=Math.max(0,e.hp-damage);e.flash=.20;e.active=true;floatText(e.x,e.y-35,'−'+damage,'#fff0c8');
  if(e.hp===0){
-  e.respawn=28;e.windup=0;state.kills++;const amount=enemyKinds[e.kind].reward;
-  state.drops.push({x:e.x,y:e.y,amount});effects.push({kind:'burst',x:e.x,y:e.y-10,life:.52,max:.52,color:enemyKinds[e.kind].color});
+  e.respawn=28;e.windup=0;state.kills++;const amount=e.stats.reward;gainXP(e.stats.xp);
+  if(e.kind==='boss'){state.coins+=amount;completeBoss();return}state.drops.push({x:e.x,y:e.y,amount});effects.push({kind:'burst',x:e.x,y:e.y-10,life:.52,max:.52,color:e.stats.color});
   save();
- }else if(Number.isFinite(angle)&&e.kind!=='stone'){
+ }else if(Number.isFinite(angle)&&e.kind!=='stone'&&e.kind!=='sentinel'&&e.kind!=='boss'){
   const nx=e.x+Math.cos(angle)*9,ny=e.y+Math.sin(angle)*9;if(!safeAt(nx,ny)&&isWalkable(nx,ny)){e.x=nx;e.y=ny}
  }
 }
 function damagePlayer(amount){
- if(mode!=='play'||hurtCooldown>0||safeAt(player.x,player.y))return;
+ if(mode!=='play'||hurtCooldown>0||dashTimer>0||safeAt(player.x,player.y))return;
  state.hp=Math.max(0,state.hp-amount);hurtCooldown=.7;dirty=true;floatText(player.x,player.y-36,'−'+amount,'#ffa69a');
  if(state.hp===0){
-  state.hp=100;player.x=camp.x;player.y=camp.y+64;player.moving=false;cam.x=player.x;cam.y=player.y;
+  state.deaths++;state.hp=maxHp();state.potions=Math.max(state.potions,1);poisonTimer=0;stamina=100;dashTimer=0;player.x=camp.x;player.y=camp.y+64;player.moving=false;cam.x=player.x;cam.y=player.y;
   keys.clear();attackHeld=false;resetStick();projectiles.length=0;effects.length=0;
-  for(const e of enemies)if(e.hp>0)resetEnemy(e);
+  for(const e of enemies)if(e.hp>0){resetEnemy(e);if(e.kind==='boss'){e.phase=1;e.pattern=0;e.retreat=true}}
   hurtCooldown=1.5;attackCooldown=.3;reveal();updateHud();save();
   toast('You fell in the wilds. Your coins and weapons are safe.');
  }else updateCombatHud();
 }
 function attack(){
  if(mode!=='play'||attackCooldown>0)return;
- const w=currentWeapon();let target=null,d=Infinity;
- for(const e of enemies){if(e.hp<=0)continue;const dd=dist(player,e);if(dd<d&&dd<=w.range+(w.kind==='bow'?0:5)){d=dd;target=e}}
+ const w=currentWeapon(),damage=damageValue(w);let target=null,d=Infinity;
+ for(const e of enemies){if(e.hp<=0)continue;const dd=dist(player,e);if(dd<d&&dd<=w.range+(e.kind==='boss'?24:w.kind==='bow'?0:5)){d=dd;target=e}}
  if(target)aimAngle=Math.atan2(target.y-player.y,target.x-player.x);
  player.dir=Math.cos(aimAngle)>=0?1:-1;attackCooldown=w.cooldown;attackFlash=.23;
  if(w.kind==='bow'){
   const vx=Math.cos(aimAngle)*440,vy=Math.sin(aimAngle)*440;
-  projectiles.push({x:player.x+Math.cos(aimAngle)*13,y:player.y+Math.sin(aimAngle)*13,vx,vy,life:w.range/440,kind:'arrow',damage:w.damage,color:w.color,pierced:new Set()});
+  projectiles.push({x:player.x+Math.cos(aimAngle)*13,y:player.y+Math.sin(aimAngle)*13,vx,vy,life:w.range/440,kind:'arrow',damage,color:w.color,pierced:new Set()});
   return;
  }
  effects.push({kind:w.kind==='spear'?'thrust':'slash',x:player.x,y:player.y-6,angle:aimAngle,range:w.range,color:w.color,life:.24,max:.24});
  for(const e of enemies){
-  if(e.hp<=0||dist(player,e)>w.range+5)continue;
+  if(mode!=='play')break;if(e.hp<=0||dist(player,e)>w.range+(e.kind==='boss'?24:5))continue;
   const direction=Math.atan2(e.y-player.y,e.x-player.x),delta=Math.atan2(Math.sin(direction-aimAngle),Math.cos(direction-aimAngle)),arc=w.kind==='axe'?1.48:w.kind==='spear'?.52:1.04;
-  if(Math.abs(delta)<=arc)hitEnemy(e,w.damage,aimAngle);
+  if(Math.abs(delta)<=arc)hitEnemy(e,damage,aimAngle);
  }
 }
 function updateCombat(dt){
  attackCooldown=Math.max(0,attackCooldown-dt);attackFlash=Math.max(0,attackFlash-dt);hurtCooldown=Math.max(0,hurtCooldown-dt);
- const safe=safeAt(player.x,player.y);
- if(safe&&state.hp<100){state.hp=Math.min(100,state.hp+24*dt);dirty=true}
- if(attackHeld||keys.has(' '))attack();
+ const safe=safeAt(player.x,player.y);stamina=Math.min(100,stamina+28*dt);
+ if(poisonTimer>0){poisonTimer=Math.max(0,poisonTimer-dt);poisonTick-=dt;if(poisonTick<=0){poisonTick=1;damagePlayer(4)}}
+ if(safe){poisonTimer=0;if(state.hp<maxHp()){state.hp=Math.min(maxHp(),state.hp+24*dt);dirty=true}}
+ if(attackHeld||keys.has(' '))attack();if(mode!=='play')return;
  for(const e of enemies){
-  const k=enemyKinds[e.kind];
+  const k=e.stats;
+  if(e.kind==='boss'){if(e.hp>0)updateBoss(e,dt);continue}
   if(e.hp<=0){e.respawn-=dt;if(e.respawn<=0&&Math.hypot(player.x-e.homeX,player.y-e.homeY)>200)resetEnemy(e);continue}
   e.flash=Math.max(0,e.flash-dt);e.cooldown=Math.max(0,e.cooldown-dt);e.move=Math.max(0,e.move-dt);
   const pd=dist(player,e),hd=Math.hypot(e.x-e.homeX,e.y-e.homeY);
@@ -320,7 +464,7 @@ function updateCombat(dt){
    if(e.windup<=0){
     e.windup=0;e.cooldown=k.recovery;
     if(k.ranged&&pd<k.range+70){
-     const a=Math.atan2(player.y-e.y,player.x-e.x);projectiles.push({x:e.x,y:e.y,vx:Math.cos(a)*175,vy:Math.sin(a)*175,life:1.55,kind:'orb',damage:k.damage,color:k.color});
+     const a=Math.atan2(player.y-e.y,player.x-e.x);for(const off of (k.spread?[-.23,0,.23]:[0]))fireOrb(e,a+off,k.damage,k.color,k.poison?true:false,175);
     }else if(!k.ranged&&pd<k.range+10){effects.push({kind:'strike',x:e.x,y:e.y,range:k.range,life:.25,max:.25,color:k.color});damagePlayer(k.damage)}
    }
    continue;
@@ -331,13 +475,13 @@ function updateCombat(dt){
  }
  // Advance projectiles in small steps and detect crossings rather than tunnelling.
  for(const p of projectiles){
-  if(p.life<=0)continue;const old={x:p.x,y:p.y};p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
+  if(mode!=='play')break;if(p.life<=0)continue;const old={x:p.x,y:p.y};p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
   if(!landAt(p.x,p.y)){p.life=0;continue}
   if(p.kind==='orb'){
    if(safeAt(p.x,p.y)){p.life=0;continue}
-   if(lineDistance(player.x,player.y,old,p)<12){damagePlayer(p.damage);p.life=0}
+   if(lineDistance(player.x,player.y,old,p)<12){if(p.poison&&hurtCooldown<=0&&dashTimer<=0){poisonTimer=4;poisonTick=1}damagePlayer(p.damage);p.life=0}
   }else{
-   for(const e of enemies){if(e.hp>0&&!p.pierced.has(e)&&lineDistance(e.x,e.y,old,p)<15){p.pierced.add(e);hitEnemy(e,p.damage,Math.atan2(p.vy,p.vx));if(p.pierced.size>=2){p.life=0;break}}}
+   for(const e of enemies){if(mode!=='play')break;if(e.hp>0&&!p.pierced.has(e)&&lineDistance(e.x,e.y,old,p)<(e.kind==='boss'?29:15)){p.pierced.add(e);hitEnemy(e,p.damage,Math.atan2(p.vy,p.vx));if(p.pierced.size>=2){p.life=0;break}}}
   }
  }
  projectiles=projectiles.filter(p=>p.life>0);
@@ -349,21 +493,22 @@ function updateCombat(dt){
 }
 function moneyBanner(label='Your coins'){return '<div class="money-banner"><span>'+label+'</span><strong>◈ '+state.coins.toLocaleString('en-US')+'</strong></div>'}
 function weaponRow(w,shopMode){
- const owned=state.owned.includes(w.id),equipped=state.equipped===w.id,disabled=equipped||!owned&&(!shopMode||state.coins<w.cost);
- const label=equipped?'Equipped':owned?'Equip':shopMode?'◈ '+w.cost:'Not owned';
- return '<div class="weapon-row"><div class="weapon-glyph" style="color:'+w.color+'">'+w.icon+'</div><div class="weapon-detail"><h3>'+w.name+'</h3><p>'+w.desc+'</p><div class="weapon-stats"><span>'+w.damage+' DMG</span><span>'+w.range+' RANGE</span><span>'+w.cooldown.toFixed(2)+'s</span></div></div><button class="weapon-action'+(owned?' owned':'')+'" id="weapon-'+w.id+'"'+(disabled?' disabled':'')+'>'+label+'</button></div>';
+ const owned=state.owned.includes(w.id),equipped=state.equipped===w.id,disabled=equipped||!owned&&(!shopMode||w.loot||worldStage<(w.stage||1)||state.coins<w.cost);
+ const label=equipped?'Equipped':owned?'Equip':shopMode?(w.loot?'Loot chest':worldStage<(w.stage||1)?'Chapter '+w.stage:'◈ '+w.cost):'Not owned';
+ return '<div class="weapon-row"><div class="weapon-glyph" style="color:'+w.color+'">'+w.icon+'</div><div class="weapon-detail"><h3>'+w.name+'</h3><p>'+w.desc+'</p><div class="weapon-stats"><span>'+damageValue(w)+' DMG</span><span>'+w.range+' RANGE</span><span>'+w.cooldown.toFixed(2)+'s</span></div></div><button class="weapon-action'+(owned?' owned':'')+'" id="weapon-'+w.id+'"'+(disabled?' disabled':'')+'>'+label+'</button></div>';
 }
 function buyOrEquip(id){
  const w=weapons.find(a=>a.id===id);if(!w)return false;
  if(!state.owned.includes(id)){
-  if(mode!=='shop'||state.coins<w.cost)return false;
+  if(mode!=='shop'||w.loot||worldStage<(w.stage||1)||state.coins<w.cost)return false;
   state.coins-=w.cost;state.owned.push(id);
  }
  state.equipped=id;updateCombatHud();save();return true;
 }
 function renderWeapons(shopMode){
  const list=shopMode?weapons:weapons.filter(w=>state.owned.includes(w.id));
- $('panelContent').innerHTML=moneyBanner()+ '<p class="note">'+(shopMode?'Defeat creatures and collect their dropped coins. Purchased weapons are yours permanently.':'Choose any of your owned weapons. More weapons are available at the camp shop.')+'</p>'+list.map(w=>weaponRow(w,shopMode)).join('');
+ $('panelContent').innerHTML=moneyBanner()+ '<p class="note">'+(shopMode?'Defeat creatures and collect their dropped coins. Purchased weapons are yours permanently.':'Choose any of your owned weapons. More weapons are available at the camp shop.')+'</p>'+ (shopMode?'<div class="supply-row"><div><h3>Healing potion</h3><p>Restore 55% of max health · '+state.potions+' owned</p></div><button class="weapon-action" id="buyPotion"'+(state.coins<12||state.potions>=99?' disabled':'')+'>◈ 12</button></div>':'')+list.map(w=>weaponRow(w,shopMode)).join('');
+ if(shopMode)$('buyPotion').onclick=()=>{if(state.coins>=12&&state.potions<99){state.coins-=12;state.potions++;save();updateCombatHud();renderWeapons(true)}};
  for(const w of list)$('weapon-'+w.id).onclick=()=>{if(buyOrEquip(w.id))renderWeapons(shopMode)};
 }
 function showShop(){
@@ -409,7 +554,8 @@ function drawCoinDrop(d,time){
  c.font='bold 9px system-ui';c.textAlign='center';c.fillStyle='#ffe1a0';c.fillText('+'+d.amount,x,y-16+b);
 }
 function drawEnemy(e,time){
- const x=Math.round(e.x),y=Math.round(e.y),k=enemyKinds[e.kind],flash=e.flash>0,alert=e.windup>0,bob=e.move>0?Math.sin(time*14+e.seed*9)*2:Math.sin(time*3+e.seed*9);
+ if(e.kind==='boss'){drawBoss(e,time);return}if(['stalker','venom','sentinel'].includes(e.kind)){drawAdvancedEnemy(e,time);return}
+ const x=Math.round(e.x),y=Math.round(e.y),k=e.stats,flash=e.flash>0,alert=e.windup>0,bob=e.move>0?Math.sin(time*14+e.seed*9)*2:Math.sin(time*3+e.seed*9);
  if(alert){const r=k.ranged?18:k.range;c.strokeStyle='#ffbd85bf';c.lineWidth=1.4;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke();ellipse(c,x,y,r,r*.65,'#d56b4a1f')}
  if(e.kind==='moss'){
   shadow(c,x,y,14);ellipse(c,x,y-9+bob,14,12,flash?'#f4e3ba':'#526c49');ellipse(c,x-5,y-14+bob,9,10,'#82a35a');ellipse(c,x+5,y-14+bob,9,9,'#95b663');
@@ -426,10 +572,10 @@ function drawEnemy(e,time){
   poly(c,[[x-11,y-35],[x-2,y-40],[x+9,y-35],[x+15,y-26],[x-17,y-26]],'#b2b4a0');rect(c,x-12,y-27,24,8,'#59645e');rect(c,x-7,y-25,4,3,'#f0c58d');rect(c,x+3,y-25,4,3,'#f0c58d');
   rect(c,x-20,y-20,7,14,'#93998a');rect(c,x+13,y-20,7,14,'#93998a');poly(c,[[x,y-17],[x+5,y-12],[x,y-7],[x-5,y-12]],'#e3aa75');
  }
- if(e.active||e.hp<k.hp){const ww=e.kind==='stone'?39:31,yy=y-(e.kind==='stone'?48:e.kind==='wraith'?44:38);rect(c,x-ww/2,yy,ww,4,'#182729');rect(c,x-ww/2+1,yy+1,Math.max(0,(ww-2)*e.hp/k.hp),2,k.color);c.font='9px system-ui';c.textAlign='center';c.fillStyle='#f0e2bc';c.fillText(k.name,x,yy-5);if(alert){c.font='bold 12px system-ui';c.fillStyle='#ffdfac';c.fillText('!',x,yy-17)}}
+ if(e.active||e.hp<k.hp){const ww=e.kind==='stone'?39:31,yy=y-(e.kind==='stone'?48:e.kind==='wraith'?44:38);rect(c,x-ww/2,yy,ww,4,'#182729');rect(c,x-ww/2+1,yy+1,Math.max(0,(ww-2)*e.hp/k.hp),2,k.color);c.font='9px system-ui';c.textAlign='center';c.fillStyle='#f0e2bc';c.fillText(k.name+' · Lv '+k.level,x,yy-5);if(alert){c.font='bold 12px system-ui';c.fillStyle='#ffdfac';c.fillText('!',x,yy-17)}}
 }
 function drawCombatEffects(time){
- for(const p of projectiles){if(p.kind==='orb'){glow(p.x,p.y-12,17,'#b89cf680');circle(c,p.x,p.y-12,5,'#d1bafa');circle(c,p.x,p.y-12,2,'#fff2fd')}else{const a=Math.atan2(p.vy,p.vx);line(c,[{x:p.x-Math.cos(a)*15,y:p.y-9-Math.sin(a)*15},{x:p.x,y:p.y-9}],p.color,2);circle(c,p.x,p.y-9,2,'#f8e7c2')}}
+ for(const p of projectiles){if(p.kind==='orb'){glow(p.x,p.y-12,17,p.color+'70');circle(c,p.x,p.y-12,5,p.color);circle(c,p.x,p.y-12,2,'#fff2fd')}else{const a=Math.atan2(p.vy,p.vx);line(c,[{x:p.x-Math.cos(a)*15,y:p.y-9-Math.sin(a)*15},{x:p.x,y:p.y-9}],p.color,2);circle(c,p.x,p.y-9,2,'#f8e7c2')}}
  for(const fx of effects){c.save();c.globalAlpha=clamp(fx.life/fx.max,0,1);
   if(fx.kind==='text'){c.font='bold 12px system-ui';c.textAlign='center';c.textBaseline='middle';c.lineWidth=2;c.strokeStyle='#152a2c';c.strokeText(fx.text,fx.x,fx.y);c.fillStyle=fx.color;c.fillText(fx.text,fx.x,fx.y)}
   else if(fx.kind==='slash'){const r=fx.range*.78,progress=1-fx.life/fx.max;c.strokeStyle=fx.color;c.lineWidth=5*(1-progress)+1;c.beginPath();c.arc(fx.x,fx.y,r,fx.angle-1.10+progress*.5,fx.angle+1.10);c.stroke();c.strokeStyle='#fff9d6';c.lineWidth=1;c.beginPath();c.arc(fx.x,fx.y,r+4,fx.angle-.9,fx.angle+.9);c.stroke()}
@@ -438,6 +584,149 @@ function drawCombatEffects(time){
   else if(fx.kind==='burst'){for(let i=0;i<8;i++){const r=(1-fx.life/fx.max)*32,a=i*Math.PI/4;circle(c,fx.x+Math.cos(a)*r,fx.y+Math.sin(a)*r,2,fx.color)}}
   c.restore();
  }
+}
+
+// Chapter progression, new enemies, special movement, and loot.
+function worldPalette(region){
+ const base=palettes[region];if(worldStage===1)return base;
+ const alt=worldStage===2?[
+ {ground:['#496b72','#4c7277','#557a7d','#527478'],tree:['#254951','#3a6772','#60909a'],grass:'#91b5bd'},
+ {ground:['#5b7182','#617887','#607585','#667e8c'],tree:['#354c65','#4f6181','#8b9bb8'],grass:'#aebad3'},
+ {ground:['#637e76','#68847a','#698b80','#6d897e'],tree:['#315b57','#4b7465','#83a89a'],grass:'#b9cab0'}
+ ]:[
+ {ground:['#766055','#785f55','#80665b','#887066'],tree:['#483e40','#6d4a47','#a96b5c'],grass:'#ba8f71'},
+ {ground:['#645865','#6e606c','#736574','#786b77'],tree:['#443d49','#65546c','#9c829e'],grass:'#b5a1b7'},
+ {ground:['#85725b','#8b785e','#937d61','#947d65'],tree:['#604237','#96634a','#c88e62'],grass:'#d1a26f'}
+ ];
+ const index=Object.keys(palettes).indexOf(region);return alt[index%3]||base;
+}
+function enemyStats(kind,at){
+ const base=enemyKinds[kind],distance=dist(at,camp),tier=distance>720?1:0;
+ const level=1+(worldStage-1)*3+tier+(kind==='stone'||kind==='sentinel'?1:0),scale=1+(worldStage-1)*.52+tier*.16;
+ return {...base,level,hp:Math.round(base.hp*scale),damage:Math.round(base.damage*(1+(worldStage-1)*.28+tier*.10)),speed:base.speed*(1+(worldStage-1)*.06),reward:Math.round(base.reward*(1+(worldStage-1)*.58+tier*.15)),xp:Math.round(base.reward*1.7*scale)};
+}
+function dash(){
+ if(mode!=='play'||stamina<35||dashTimer>0)return false;
+ const dx=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+joy.x,dy=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0)+joy.y;
+ dashAngle=Math.hypot(dx,dy)>.1?Math.atan2(dy,dx):aimAngle;stamina-=35;dashTimer=.24;
+ effects.push({kind:'burst',x:player.x,y:player.y-8,life:.25,max:.25,color:'#cce3ea'});updateCombatHud();return true
+}
+function usePotion(){
+ if(mode!=='play'||state.potions<=0)return false;
+ if(state.hp>=maxHp()&&poisonTimer<=0){toast('Your health is already full.');return false}
+ state.potions--;const healed=Math.min(maxHp()-state.hp,Math.ceil(maxHp()*.55));state.hp+=healed;poisonTimer=0;poisonTick=0;
+ floatText(player.x,player.y-34,'+'+Math.ceil(healed)+' HP','#ace9b5');updateCombatHud();save();toast('Healing potion used.');return true
+}
+function openCrate(p){
+ if(mode!=='play'||p.type!=='crate'||state.opened.includes(p.id))return false;
+ // Every generated chest has a deterministic reward and may be collected exactly once.
+ state.opened.push(p.id);state.totalCrates++;state.coins+=p.coins;state.potions=Math.min(99,state.potions+p.potions);gainXP(18*worldStage);
+ const weapon=p.weapon?weapons.find(w=>w.id===p.weapon):null,unlocked=weapon&&!state.owned.includes(weapon.id);
+ if(unlocked)state.owned.push(weapon.id);
+ updateCombatHud();save();
+ const rewards='<div class="loot-rewards"><div><span>◈</span><strong>+'+p.coins+'</strong><small>COINS</small></div><div><span>✚</span><strong>+'+p.potions+'</strong><small>POTIONS</small></div>'+(unlocked?'<div><span>'+weapon.icon+'</span><strong>'+weapon.name+'</strong><small>NEW WEAPON</small></div>':'')+'</div>';
+ openPanel(p.name,p.rarity.toUpperCase()+' LOOT','<div class="lore-symbol loot-icon '+p.rarity+'">◆</div>'+rewards+'<div class="panel-actions">'+(unlocked?'<button class="primary" id="equipLoot">Equip '+weapon.name+' <span>→</span></button>':'')+'<button class="'+(unlocked?'secondary':'primary')+'" id="closeLoot">Keep exploring <span>→</span></button></div>');
+ if(unlocked)$('equipLoot').onclick=()=>{buyOrEquip(weapon.id);closePanel()};$('closeLoot').onclick=closePanel;return true
+}
+function drawCrate(p,time){
+ const x=p.x,y=p.y,open=state.opened.includes(p.id),color=p.rarity==='epic'?'#d8a8ec':p.rarity==='rare'?'#87c6db':'#e0bc73';
+ shadow(c,x,y,15);rect(c,x-13,y-14,26,16,'#4e493d');rect(c,x-11,y-13,22,12,'#8e7450');rect(c,x-10,y-12,20,2,color);rect(c,x-9,y-12,2,13,'#c7af76');rect(c,x+7,y-12,2,13,'#c7af76');
+ if(open){poly(c,[[x-13,y-14],[x-11,y-23],[x+11,y-23],[x+13,y-14]],'#51473b');rect(c,x-9,y-12,18,6,'#243b38')}else{rect(c,x-13,y-18,26,7,color);rect(c,x-2,y-13,4,5,'#fff0af');glow(x,y-14,p.rarity==='epic'?38:22,color+'44');if(p.rarity==='epic'){const b=Math.sin(time*3)*3;poly(c,[[x,y-34+b],[x+4,y-29+b],[x,y-24+b],[x-4,y-29+b]],color)}}
+}
+function bossPhase(e){const ratio=e.hp/e.maxHp;return ratio>.67?1:ratio>.33?2:3}
+function fireOrb(e,angle,damage,color,poison=false,speed=170){projectiles.push({x:e.x+Math.cos(angle)*18,y:e.y+Math.sin(angle)*18,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:1.75,kind:'orb',damage,color,poison,source:e.kind})}
+function spawnBoss(){
+ if(boss&&boss.hp>0)return boss;
+ const ch=chapter(),k={...enemyKinds.boss,name:ch.guardian,hp:ch.bossHp,damage:ch.bossDamage,color:ch.bossColor,reward:80*worldStage,xp:150*worldStage,level:worldStage*3+2};
+ const x=sanctuary.x,y=sanctuary.y-45;
+ boss={x,y,homeX:x,homeY:y,type:'enemy',kind:'boss',stats:k,hp:k.hp,maxHp:k.hp,respawn:0,windup:0,cooldown:1.1,flash:0,dir:1,active:true,seed:0,move:0,pattern:0,targetX:x,targetY:y,phase:1,retreat:false};
+ enemies.push(boss);return boss
+}
+function activateBoss(){
+ if(state.lit.length!==relics.length||state.bossDefeated)return false;
+ state.bossActive=true;spawnBoss();state.hp=Math.min(maxHp(),state.hp+Math.ceil(maxHp()*.3));state.potions=Math.max(state.potions,2);
+ updateHud();save();toast(chapter().guardian+' has awakened!');return true
+}
+function updateBoss(e,dt){
+ if(mode!=='play'||!state.bossActive)return;
+ const phase=bossPhase(e),pd=dist(player,e),arenaDistance=dist(player,sanctuary);
+ e.flash=Math.max(0,e.flash-dt);e.cooldown=Math.max(0,e.cooldown-dt);e.move=Math.max(0,e.move-dt);
+ if(arenaDistance>340){
+  if(!e.retreat){e.retreat=true;e.hp=e.maxHp;e.x=e.homeX;e.y=e.homeY;e.windup=0;e.cooldown=1.1;projectiles=projectiles.filter(p=>p.source!=='boss')}
+  return
+ }
+ e.retreat=false;if(phase!==e.phase){e.phase=phase;toast('Guardian phase '+phase+' · stay alert!');e.cooldown=.25}
+ if(e.windup>0){
+  e.windup-=dt;
+  if(e.windup<=0){
+   e.windup=0;e.cooldown=phase===1?1.35:phase===2?1.08:.88;
+   if(e.attackType==='slam'){
+    const r=phase===3?116:99;effects.push({kind:'strike',x:e.x,y:e.y,range:r,life:.38,max:.38,color:e.stats.color});if(dist(player,e)<r)damagePlayer(e.stats.damage);
+   }else if(e.attackType==='nova'){
+    const count=phase===1?8:phase===2?10:12,rotation=e.pattern*.32;
+    for(let i=0;i<count;i++)fireOrb(e,rotation+i*Math.PI*2/count,Math.round(e.stats.damage*.65),e.stats.color,false,145+phase*12);
+   }else{
+    const a=Math.atan2(e.targetY-e.y,e.targetX-e.x),offsets=phase===1?[0]:phase===2?[-.25,0,.25]:[-.43,-.21,0,.21,.43];
+    for(const off of offsets)fireOrb(e,a+off,Math.round(e.stats.damage*.75),e.stats.color,false,185+phase*12)
+   }
+  }return
+ }
+ if(pd>130&&dist(e,sanctuary)<210)moveEnemy(e,player.x-e.x,player.y-e.y,(48+phase*12+worldStage*6)*dt);
+ if(e.cooldown<=0&&pd<320){
+  e.pattern++;e.attackType=pd<102&&e.pattern%2===1?'slam':e.pattern%3===0?'nova':'volley';e.targetX=player.x;e.targetY=player.y;e.windup=e.attackType==='slam'?.85:.78;e.dir=player.x>=e.x?1:-1;
+ }
+}
+function completeBoss(){
+ if(state.bossDefeated)return;
+ state.bossDefeated=true;state.bossActive=false;projectiles=projectiles.filter(p=>p.source!=='boss');state.hp=maxHp();state.potions=Math.min(99,state.potions+2);
+ if(!state.history.some(h=>h.level===worldStage))state.history.push({level:worldStage,lit:[...state.lit],found:[...state.found],crates:state.opened.length,explored:percent()});
+ if(worldStage===CHAPTERS.length)state.win=true;updateHud();save();if(state.win)showVictory();else showPassage();
+}
+function showPassage(){
+ if(!state.bossDefeated||worldStage>=CHAPTERS.length)return;
+ openPanel(chapter().name+' restored','CHAPTER COMPLETE','<div class="lore-symbol">✦</div><p>'+chapter().victory+'</p><div class="chapter-next"><span>UP NEXT</span><h3>'+CHAPTERS[worldStage].name+'</h3><p>'+CHAPTERS[worldStage].story+'</p></div><div class="panel-actions"><button class="primary" id="travel">Travel to the next island <span>→</span></button><button class="secondary" id="stay">Keep exploring this island</button></div>');
+ $('travel').onclick=nextChapter;$('stay').onclick=closePanel;
+}
+function nextChapter(){
+ if(!state.bossDefeated||worldStage>=CHAPTERS.length)return false;
+ const next={...state,level:worldStage+1,x:camp.x,y:camp.y+64,lit:[],found:[],opened:[],fog:Array(FW*FH).fill(0),win:false,bossActive:false,bossDefeated:false,drops:[],coins:state.coins+state.drops.reduce((sum,d)=>sum+d.amount,0),hp:maxHp(),potions:Math.min(99,state.potions+2)};
+ load(next);setMode('play');save();showChapterIntro();return true
+}
+function showChapterIntro(){
+ openPanel(chapter().name,chapter().subtitle,'<div class="lore-symbol">✦</div><p>'+chapter().story+'</p><p>Recover the '+relics.length+' lanterns, explore the island, and face '+chapter().guardian+'.</p><div class="panel-actions"><button class="primary" id="beginChapter">Begin chapter <span>→</span></button></div>');$('beginChapter').onclick=closePanel;
+}
+function showVictory(){
+ if(!state.win)return;
+ openPanel('The last dawn','VICTORY · THE LANTERN WILDS','<div class="victory-crest">✦</div><p class="victory-text">'+chapter().victory+'</p><div class="victory-stats"><div><b>'+state.history.length+'/3</b><span>CHAPTERS</span></div><div><b>'+state.totalLanterns+'/14</b><span>LANTERNS</span></div><div><b>'+state.totalCrates+'</b><span>LOOT CHESTS</span></div><div><b>'+state.kills+'</b><span>ENEMIES SLAIN</span></div><div><b>'+state.owned.length+'</b><span>WEAPONS</span></div><div><b>'+playerRank()+'</b><span>PLAYER LEVEL</span></div></div><p class="note">Your adventure is complete. You can continue exploring this island or start a new randomized world from the title screen.</p><div class="panel-actions"><button class="primary" id="finish">Keep exploring <span>→</span></button><button class="secondary" id="victoryTitle">Return to title</button></div>','play','victory');$('finish').onclick=closePanel;$('victoryTitle').onclick=()=>{save();$('continue').hidden=false;setMode('title')};
+}
+function drawAdvancedEnemy(e,time){
+ const x=e.x,y=e.y,k=e.stats,b=Math.sin(time*8+e.seed*5)*2,col=e.flash>0?'#fff0c8':k.color;
+ shadow(c,x,y,e.kind==='sentinel'?22:14);
+ if(e.kind==='stalker'){
+  ellipse(c,x,y-9+b,16,10,col);poly(c,[[x-10,y-14+b],[x-18,y-25+b],[x-2,y-17+b]],'#9d674c');poly(c,[[x+2,y-17+b],[x+18,y-25+b],[x+10,y-14+b]],'#9d674c');rect(c,x-7,y-10+b,5,3,'#493638');rect(c,x+2,y-10+b,5,3,'#493638');rect(c,x-11,y-1,7,5,'#423d39');rect(c,x+4,y-1,7,5,'#423d39');
+ }else if(e.kind==='venom'){
+  ellipse(c,x,y-9+b,17,14,'#496950');ellipse(c,x,y-14+b,13,10,col);poly(c,[[x-8,y-18+b],[x-3,y-31+b],[x+1,y-19+b]],'#9fc676');circle(c,x-5,y-12+b,2,'#203d36');circle(c,x+5,y-12+b,2,'#203d36');ellipse(c,x,y-4+b,8,4,'#b3df82');glow(x,y-4+b,19,'#9bde6d37');
+ }else{
+  poly(c,[[x-19,y-22],[x-13,y-37],[x+13,y-37],[x+19,y-22],[x+15,y-4],[x-15,y-4]],'#505f76');rect(c,x-12,y-35,24,7,col);rect(c,x-15,y-16,8,17,'#7c8799');rect(c,x+7,y-16,8,17,'#7c8799');poly(c,[[x,y-24],[x+8,y-15],[x,y-6],[x-8,y-15]],col);glow(x,y-15,25,k.color+'44');
+ }
+ if(e.windup>0){c.strokeStyle='#ffbc85';c.lineWidth=1.5;c.beginPath();c.arc(x,y,k.ranged?20:k.range,0,Math.PI*2);c.stroke()}
+ drawEnemyLabel(e,x,y-43,40);
+}
+function drawEnemyLabel(e,x,y,w){
+ if(!e.active&&e.hp===e.maxHp)return;rect(c,x-w/2,y,w,4,'#182729');rect(c,x-w/2+1,y+1,Math.max(0,(w-2)*e.hp/e.maxHp),2,e.stats.color);c.font='9px system-ui';c.fillStyle='#f0e2bc';c.textAlign='center';c.fillText(e.stats.name+' · Lv '+e.stats.level,x,y-5);if(e.windup>0){c.font='bold 12px system-ui';c.fillStyle='#ffdfac';c.fillText('!',x,y-17)}
+}
+function drawBoss(e,time){
+ const x=e.x,y=e.y,k=e.stats,col=e.flash>0?'#fff5dc':k.color,phase=bossPhase(e);
+ shadow(c,x,y,36);glow(x,y-35,62,k.color+'40');
+ poly(c,[[x-30,y-50],[x-13,y-70],[x+13,y-70],[x+30,y-50],[x+26,y-7],[x-26,y-7]],'#474957');
+ poly(c,[[x-25,y-45],[x-15,y-62],[x+15,y-62],[x+25,y-45],[x+17,y-18],[x-17,y-18]],col);
+ rect(c,x-23,y-47,46,9,'#35424a');rect(c,x-12,y-45,7,4,'#fff3ba');rect(c,x+5,y-45,7,4,'#fff3ba');
+ poly(c,[[x-20,y-72],[x-27,y-96],[x-8,y-81],[x,y-103],[x+8,y-81],[x+27,y-96],[x+20,y-72]],col);
+ rect(c,x-20,y-14,15,16,'#333b43');rect(c,x+5,y-14,15,16,'#333b43');
+ poly(c,[[x,y-36],[x+10,y-24],[x,y-12],[x-10,y-24]],'#fff0bc');glow(x,y-24,29,k.color+'66');
+ line(c,[{x:x+23,y:y-33},{x:x+52,y:y-72}],col,5);circle(c,x+52,y-72,6,'#eee4c6');
+ if(e.windup>0){const r=e.attackType==='slam'?(phase===3?116:99):48;c.strokeStyle='#f18f7e';c.lineWidth=2;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke();if(e.attackType==='slam')ellipse(c,x,y,r,r,'#e3775926');else if(e.attackType==='volley')line(c,[e,{x:e.targetX,y:e.targetY}],'#e7ac7d85',2);else{for(let i=0;i<8;i++){const a=i*Math.PI/4;line(c,[{x,y},{x:x+Math.cos(a)*68,y:y+Math.sin(a)*68}],'#e7ac7d85',1)}}}
+ drawEnemyLabel(e,x,y-110,68);
 }
 
 setMode('title');requestAnimationFrame(tick);

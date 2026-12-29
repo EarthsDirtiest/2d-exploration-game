@@ -1,0 +1,65 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
+class Element{constructor(id){this.id=id;this.hidden=false;this.style={};this.textContent='';this.innerHTML='';this.classList={add(){},remove(){}};this.events={};this.children=[];}addEventListener(e,fn){this.events[e]=fn}replaceChildren(...args){this.children=args}focus(){}blur(){}setPointerCapture(){}}
+class Button extends Element{}
+const ids={},get=id=>ids[id]||(ids[id]=new Element(id));
+// The actual game runs in a VM with a minimal DOM and Canvas implementation.
+// Browser rendering is verified separately; these tests exercise game state and collision logic.
+const make=(w,h)=>{const a={width:w,height:h,addEventListener(){}};const ctx=new Proxy({canvas:a,createRadialGradient(){return {addColorStop(){}}}},{get(target,key){return key in target?target[key]:()=>{}},set(target,key,value){target[key]=value;return true}});a.getContext=()=>ctx;return a;};
+ids.world=make(1280,800);ids.minimap=make(176,132);ids.bigMap=make(648,492);
+const store=new Map(),eventListeners={};let raf=null;
+const window={addEventListener:(e,fn)=>eventListeners[e]=fn};
+const document={getElementById:get,createElement:n=>n==='canvas'?make(100,100):new Element(n),addEventListener(){},activeElement:null};
+const myMath=Object.create(Math);
+const env={document,window,innerWidth:1280,innerHeight:800,devicePixelRatio:1,localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},performance:{now:()=>0},requestAnimationFrame:fn=>raf=fn,HTMLButtonElement:Button,console,Math:myMath,JSON};
+vm.createContext(env);
+let src=fs.readFileSync(path.join(__dirname,'..','game.js'),'utf8').replace("setMode('title');requestAnimationFrame(tick);","setMode('title');globalThis.test={start,newState,interact,showMap,showJournal,pause,closePanel,save,readSave,isWalkable,getPlaces:()=>places,getRelics:()=>relics,getCaches:()=>caches,getCrates:()=>crates,camp,shop,fortune,sanctuary,landAt,getPlayer:()=>player,getState:()=>state,tick,render,keys,getMode:()=>mode,getEnemies:()=>enemies,enemyKinds,weapons,makeEnemies,attack,updateCombat,damagePlayer,currentWeapon,buyOrEquip,showInventory,showShop,showFortune,gamble,hitEnemy,resetEnemy,getProjectiles:()=>projectiles,setCd:()=>{attackCooldown=0;hurtCooldown=0;dashTimer=0},setAim:(a)=>{aimAngle=a},configureWorld,enemyStats,openCrate,activateBoss,spawnBoss,getBoss:()=>boss,bossPhase,completeBoss,nextChapter,playerRank,maxHp,gainXP,dash,usePotion,updateBoss,drawMap,getStamina:()=>stamina,CHAPTERS};requestAnimationFrame(tick);");
+vm.runInContext(src,env);const t=env.test;
+function start(seed,level=1){const fresh=t.newState();fresh.seed=seed;fresh.level=level;fresh.introSeen=true;t.start(fresh);assert.equal(t.getMode(),'play')}
+function reachable(){const p=t.getPlayer();const step=12,cols=216,rows=164,seen=new Uint8Array(cols*rows),q=[];let sx=Math.round(p.x/step),sy=Math.round(p.y/step);q.push(sy*cols+sx);seen[q[0]]=1;for(let i=0;i<q.length;i++){let k=q[i],x=k%cols,y=Math.floor(k/cols);for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){let a=x+dx,b=y+dy;if(a<0||b<0||a>=cols||b>=rows)continue;let z=b*cols+a;if(!seen[z]&&t.isWalkable(a*step,b*step)){seen[z]=1;q.push(z)}}}
+ for(const place of [...t.getPlaces(),...t.getEnemies()]){let ok=false;for(let yy=Math.round(place.y/step)-3;yy<=Math.round(place.y/step)+3;yy++)for(let xx=Math.round(place.x/step)-3;xx<=Math.round(place.x/step)+3;xx++)if(seen[yy*cols+xx]&&Math.hypot(xx*step-place.x,yy*step-place.y)<42)ok=true;assert(ok,'unreachable '+(place.name||place.kind)+' level '+t.getState().level+' seed '+t.getState().seed);}
+ assert.equal(t.getCrates().length,8);assert.equal(t.getRelics().length,t.getState().level===1?6:4);assert.equal(new Set(t.getEnemies().map(e=>e.kind)).size,6);
+ console.log('Seed',t.getState().seed,'chapter',t.getState().level,'reachable locations',t.getPlaces().length,'enemies',t.getEnemies().length);return q.length
+}
+assert.equal(t.getMode(),'title');start(38473);reachable();let p=t.getPlayer(),s=t.getState();assert.equal(s.hp,100);assert.equal(s.coins,0);assert.equal(t.currentWeapon().id,'blade');
+const loc=t.getPlaces().map(a=>[a.id,a.x,a.y]);start(38473);assert.deepEqual(JSON.stringify(t.getPlaces().map(a=>[a.id,a.x,a.y])),JSON.stringify(loc));start(981773);assert.notEqual(JSON.stringify(t.getPlaces().map(a=>[a.id,a.x,a.y])),JSON.stringify(loc));reachable();
+for(const seed of [0,1,92836401,2147483645])for(const level of [1,2,3]){start(seed,level);reachable()}
+console.log('PASS deterministic and diverse seeded layouts, 14 worlds all reachable.');
+// Full campaign, old mechanics and new mechanics.
+start(556677);p=t.getPlayer();s=t.getState();const py=p.y;t.keys.add('w');for(let i=1;i<=9;i++)t.tick(i*50);t.keys.clear();assert(p.y<py);assert(t.dash());assert(t.getStamina()<100);t.setCd();s.hp=40;const before=s.potions;assert(t.usePotion());assert.equal(s.potions,before-1);assert(s.hp>40);
+t.showMap();assert.equal(t.getMode(),'map');t.closePanel();t.showJournal();assert.equal(t.getMode(),'journal');t.closePanel();t.pause();assert.equal(t.getMode(),'pause');t.closePanel();
+let e=t.getEnemies().find(e=>e.kind==='moss');p.x=e.x;p.y=e.y+24;let balance=s.coins;while(e.hp>0){t.setCd();let hp=e.hp;t.attack();assert(e.hp<hp,'basic attack');}p.x=e.x;p.y=e.y;t.updateCombat(.016);assert.equal(s.coins,balance+e.stats.reward);
+// Fortune, shop, potion & loot.
+p.x=t.shop.x;p.y=t.shop.y+20;t.interact();assert.equal(t.getMode(),'shop');s.coins=500;assert(t.buyOrEquip('iron'));assert.equal(s.coins,465);assert(!t.buyOrEquip('sunblade'));get('buyPotion').onclick();assert.equal(s.coins,453);t.closePanel();
+p.x=t.fortune.x;p.y=t.fortune.y+20;t.interact();assert.equal(t.getMode(),'fortune');myMath.random=()=>.1;assert(t.gamble(25));assert.equal(s.coins,478);myMath.random=()=>.9;assert(t.gamble(25));assert.equal(s.coins,453);assert.equal(t.gamble(-5),false);t.closePanel();
+for(let level=1;level<=3;level++){
+ s=t.getState();p=t.getPlayer();assert.equal(s.level,level);
+ // Each of the 8 chests can be opened exactly once; guaranteed rare item equips.
+ for(const crate of t.getCrates()){p.x=crate.x;p.y=crate.y+20;const oldCoins=s.coins;assert(t.openCrate(crate));assert(s.coins>oldCoins);t.closePanel();assert(!t.openCrate(crate));}
+ assert.equal(s.opened.length,8);const treasure=t.CHAPTERS[level-1].treasure;assert(s.owned.includes(treasure));t.showInventory();assert(t.buyOrEquip(treasure));t.closePanel();
+ // Check scaling from early to late island.
+ const scaled=t.getEnemies().find(e=>e.kind==='moss');assert(scaled.stats.level>=1+(level-1)*3);
+ for(const r of t.getRelics()){p.x=r.x;p.y=r.y+30;t.interact();assert(s.lit.includes(r.id));t.closePanel()}
+ assert.equal(s.lit.length,level===1?6:4);
+ p.x=t.sanctuary.x;p.y=t.sanctuary.y+30;t.interact();assert.equal(get('panelTitle').textContent,t.CHAPTERS[level-1].guardian);get('challenge').onclick();assert(s.bossActive);
+ const b=t.getBoss();assert.equal(b.hp,t.CHAPTERS[level-1].bossHp);assert.equal(t.bossPhase(b),1);p.x=b.x;p.y=b.y+65;b.cooldown=0;t.updateBoss(b,.05);assert(b.windup>0);for(let i=0;i<19;i++)t.updateBoss(b,.05);assert(b.cooldown>0,'Boss resolves telegraphed attack');
+ // Render guardian and chest scenes without exceptions.
+ t.render(2);
+ // Player death resets boss, retains gear and progression.
+ if(level===1){const coins=s.coins;s.hp=3;t.setCd();t.damagePlayer(100);assert.equal(s.hp,t.maxHp());assert.equal(s.coins,coins);assert.equal(p.x,t.camp.x);assert.equal(b.hp,b.maxHp);}
+ // Real attack method deals damage; choose melee for deterministic simulation.
+ t.showInventory();assert(t.buyOrEquip('iron'));t.closePanel();p.x=b.x;p.y=b.y+35;t.setCd();
+ let swings=0;while(b.hp>0){t.setCd();let hp=b.hp;t.attack();assert(b.hp<hp,'Boss damaged by weapon');if(++swings>60)throw Error('too many swings')}
+ assert(s.bossDefeated);assert.equal(s.history.length,level);assert.equal(s.coins>=0,true);
+ if(level<3){assert.equal(t.getMode(),'dialog');assert(t.nextChapter());assert.equal(t.getState().level,level+1);assert.equal(t.getState().opened.length,0);assert.equal(t.getState().lit.length,0);t.closePanel();}
+ else{assert(s.win);assert.equal(t.getMode(),'victory');assert.equal(get('panelTitle').textContent,'The last dawn');assert.equal(s.totalLanterns,14);assert.equal(s.totalCrates,24);t.closePanel();}
+ console.log('PASS chapter',level,'boss, all chests, progression.');
+}
+t.save();const saved=t.readSave();assert.equal(saved.level,3);assert(saved.win);assert.equal(saved.totalCrates,24);assert.equal(saved.totalLanterns,14);assert.equal(saved.history.length,3);t.start(saved);assert(t.getState().win);assert.equal(t.getMode(),'victory');assert.equal(t.getState().owned.length,saved.owned.length);
+const old=t.newState();for(const k of ['seed','level','xp','potions','opened','bossActive','bossDefeated','history','totalCrates','totalLanterns','totalKeepsakes','deaths'])delete old[k];old.lit=['salt'];old.coins=37;old.owned=['blade','bow'];old.equipped='bow';old.introSeen=true;t.start(old);assert.equal(t.getState().seed,0);assert.equal(t.getState().lit.length,1);assert.equal(t.getState().coins,37);assert(t.getState().owned.includes('bow'));assert.equal(t.currentWeapon().id,'bow');
+console.log('PASS complete campaign, victory, save resume, legacy migration, weapons, loot, dash, potion, XP, enemy progression, coin wager.');
+
+if(process.argv.includes('--stress')){
+ let total=0;
+ for(let i=0;i<20;i++){const seed=(Math.imul(i+1,2654435761)>>>0)%2147483646+1;for(let level=1;level<=3;level++){start(seed,level);reachable();total++}}
+ console.log('STRESS PASS:',total,'random seeded worlds.');
+}

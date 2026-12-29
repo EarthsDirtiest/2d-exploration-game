@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111d20">
 <title>The Lantern Wilds</title>
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <main id="game" aria-label="The Lantern Wilds exploration game">
@@ -13,24 +13,24 @@
   <div class="vignette"></div>
   <section id="hud" hidden>
     <div class="brand"><div class="sigil">✦</div><div><h1>THE LANTERN WILDS</h1><p id="region">Hearthwood</p></div></div>
-    <div class="objective"><div class="eyebrow">YOUR JOURNEY</div><p id="objective">Find the six lost lanterns.</p><div id="lanterns" aria-label="Lanterns recovered"></div><div class="progress-label"><span id="counter">0 / 6 lanterns</span><span id="explored">0% explored</span></div><div class="progress-track"><div id="progress"></div></div></div>
-    <div class="mapbox"><canvas id="minimap" width="176" height="132" aria-label="Minimap"></canvas><div class="mapcaption"><span>ISLE OF VEIL</span><span>N ↑</span></div></div>
+    <div class="objective"><div class="eyebrow" id="chapterHud">I · THE LOST LIGHTS</div><p id="objective">Find the six lost lanterns.</p><div id="lanterns" aria-label="Lanterns recovered"></div><div class="progress-label"><span id="counter">0 / 6 lanterns</span><span id="explored">0% explored</span></div><div class="progress-track"><div id="progress"></div></div></div>
+    <div class="mapbox"><canvas id="minimap" width="176" height="132" aria-label="Minimap"></canvas><div class="mapcaption"><span id="mapIsland">ISLE OF VEIL</span><span>N ↑</span></div></div>
     <div class="toolbar"><button id="mapButton" aria-label="Open map"><kbd>M</kbd><span>Map</span></button><button id="journalButton" aria-label="Open journal"><kbd>J</kbd><span>Journal</span></button><button id="pauseButton" aria-label="Pause game"><span>Ⅱ</span><span>Pause</span></button></div>
-    <div class="combat-hud" aria-label="Combat status"><div class="combat-top"><div class="health-label"><span>♥</span> <b id="hpValue">100 / 100</b></div><div class="coin-count"><span class="coin-icon">◈</span> <b id="coins">0</b> <span>coins</span></div></div><div class="health-track"><div id="healthBar"></div></div><div class="equipment"><span id="weaponIcon">⚔</span><div><span class="equip-label">EQUIPPED</span><strong id="weaponName">Wayfarer’s Blade</strong></div><button id="weaponsButton" aria-label="Open inventory" title="Weapons (I)">I</button></div></div>
+    <div class="combat-hud" aria-label="Combat status"><div class="rank-line"><b id="heroRank">LV 1</b><div class="xp-track"><div id="xpBar"></div></div><span id="statusEffect"></span></div><div class="combat-top"><div class="health-label"><span>♥</span> <b id="hpValue">100 / 100</b></div><div class="coin-count"><span class="coin-icon">◈</span> <b id="coins">0</b> <span>coins</span></div></div><div class="health-track"><div id="healthBar"></div></div><div class="stamina-track"><div id="staminaBar"></div></div><div class="equipment"><span id="weaponIcon">⚔</span><div><span class="equip-label">EQUIPPED</span><strong id="weaponName">Wayfarer’s Blade</strong></div><button id="weaponsButton" aria-label="Open inventory" title="Weapons (I)">I</button></div><button id="potionButton" class="potion-hud" aria-label="Use healing potion (Q)"><span>✚ Potion (Q)</span><b id="potionCount">3</b></button></div><div class="boss-hud" id="bossHud" hidden><div class="boss-heading"><span id="bossName">Guardian</span><span id="bossHP"></span></div><div class="boss-track"><div id="bossHealth"></div></div></div>
     <div id="toast" role="status"></div>
     <div id="near" hidden><span class="key">E</span><span id="nearText"></span></div>
-    <div id="hint">WASD / ARROWS <span>Move</span> · SPACE / CLICK <span>Attack</span> · E <span>Interact</span> · M <span>Map</span></div>
-    <div id="touch"><div id="joystick" aria-label="Movement joystick"><div id="stick"></div></div><button id="interact" aria-label="Interact"><span>✦</span>Interact</button><button id="attack" aria-label="Attack"><span>⚔</span>Attack</button></div>
+    <div id="hint">WASD / ARROWS <span>Move</span> · SPACE / CLICK <span>Attack</span> · E <span>Interact</span> · SHIFT <span>Dash</span> · Q <span>Potion</span> · M <span>Map</span></div>
+    <div id="touch"><div id="joystick" aria-label="Movement joystick"><div id="stick"></div></div><button id="interact" aria-label="Interact"><span>✦</span>Interact</button><button id="attack" aria-label="Attack"><span>⚔</span>Attack</button><button id="dash" aria-label="Dash"><span>➜</span>Dash</button><button id="potion" aria-label="Use potion"><span>✚</span>Heal</button></div>
   </section>
   <div id="overlay" class="overlay">
     <article id="titlePanel" class="title-panel">
       <div class="title-ornament">✧　✦　✧</div>
-      <p class="eyebrow">AN ISLAND ADVENTURE</p>
+      <p class="eyebrow">A THREE-CHAPTER ADVENTURE</p>
       <h2>The Lantern<br><em>Wilds</em></h2>
-      <p class="intro">The lights of Veil have fallen silent. Follow the old roads, battle the wild creatures, wake the forgotten lanterns, and discover what the island has been keeping.</p>
+      <p class="intro">The lights of Veil have fallen silent. Journey through three shifting islands, recover the lost lanterns, discover forgotten weapons, and face the guardians of the last dawn.</p>
       <button class="primary" id="start">Begin journey <span>→</span></button>
       <button class="secondary" id="continue" hidden>Continue journey <span>→</span></button>
-      <div class="controls-note">Explore • Fight • Discover · Keyboard &amp; touch</div>
+      <div class="controls-note">Random worlds • Explore • Fight • Discover · Keyboard &amp; touch</div>
     </article>
     <article id="panel" class="panel" hidden>
       <div class="panel-head"><div><p id="panelEyebrow" class="eyebrow">THE LANTERN WILDS</p><h2 id="panelTitle"></h2></div><button id="close" class="close" aria-label="Close dialog">×</button></div>
@@ -38,6 +38,6 @@
     </article>
   </div>
 </main>
-<script src="game.js?v=2"></script>
+<script src="game.js?v=3"></script>
 </body>
 </html>
