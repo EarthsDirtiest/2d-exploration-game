@@ -792,7 +792,7 @@ function connectLobby(host,room){
  const current=()=>mp===session;
  const hooks={
   ready:()=>{if(!current())return;session.ready=true;session.room=session.net.room;showLobby()},
-  connected:id=>{if(!current())return;if(!host){session.hostId=id;session.net.send(id,{type:'hello',character});session.welcomeTimer=setTimeout(()=>{if(current()&&!session.self)leaveMultiplayer('The host did not accept the connection. Please try again.')},14000)}},
+  connected:(id,kind)=>{if(!current())return;if(!host){session.transport=kind;session.hostId=id;session.net.send(id,{type:'hello',character});session.welcomeTimer=setTimeout(()=>{if(current()&&!session.self)leaveMultiplayer('The host did not accept the connection. Please try again.')},14000)}},
   disconnected:id=>{if(!current())return;session.members.delete(id);updateRoster();if(session.started)onlineNotice('A party member left the journey.')},
   error:message=>{if(current())leaveMultiplayer(message)},
   warning:message=>{if(current()){session.status=message;if(mode==='lobby'||mode==='connecting')$('connectionStatus').textContent=message;else toast(message)}},
@@ -814,7 +814,7 @@ function updatePartyHud(){if(!mp||!mp.started){$('partyHud').hidden=true;return}
 function updateRoster(){if(!mp)return;if(mp.host)mp.net?.broadcast({type:'roster',players:roster()});if(mode==='lobby'){$('partyList').innerHTML=partyRows();$('lobbyCount').textContent=roster().length+' / 4 players'}else if(mode==='party'&&$('partyList'))$('partyList').innerHTML=partyRows();updatePartyHud()}
 function showLobby(){
  if(!mp)return;
- openPanel('Expedition lobby','MULTIPLAYER','<div class="room-code"><strong>'+escapeHtml(mp.room)+'</strong><button id="copyRoom">Copy code</button></div><p class="connection-status" id="connectionStatus" role="status">'+(mp.host?'Share this code with your friends.':'Connected. Waiting for the host to start.')+'</p><div class="eyebrow" id="lobbyCount"></div><div class="party-list" id="partyList"></div><div class="panel-actions">'+(mp.host?'<button class="primary" id="launchParty">Start adventure <span>→</span></button>':'')+'<button class="secondary" id="leaveLobby">Leave lobby</button></div>','title','lobby');
+ openPanel('Expedition lobby','MULTIPLAYER','<div class="room-code"><strong>'+escapeHtml(mp.room)+'</strong><button id="copyRoom">Copy code</button></div><p class="connection-status" id="connectionStatus" role="status">'+(mp.host?'Share this code with your friends.':(mp.transport==='local'?'Connected in another tab on this device. Waiting for the host to start.':'Connected online. Waiting for the host to start.'))+'</p><div class="eyebrow" id="lobbyCount"></div><div class="party-list" id="partyList"></div><div class="panel-actions">'+(mp.host?'<button class="primary" id="launchParty">Start adventure <span>→</span></button>':'')+'<button class="secondary" id="leaveLobby">Leave lobby</button></div>','title','lobby');
  $('copyRoom').onclick=async()=>{try{await navigator.clipboard.writeText(mp.room);$('connectionStatus').textContent='Invite code copied.'}catch{$('connectionStatus').textContent='Copy the displayed code and send it to your friends.'}};
  $('leaveLobby').onclick=()=>leaveMultiplayer();
  if(mp.host)$('launchParty').onclick=()=>{mp.started=true;start(newState());resetPartyForWorld();updatePartyHud();sendSnapshots(1)};
