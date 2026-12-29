@@ -12,115 +12,50 @@ const document={getElementById:get,createElement:n=>n==='canvas'?make(100,100):n
 const myMath=Object.create(Math);
 const env={document,window,innerWidth:1280,innerHeight:800,devicePixelRatio:1,localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},performance:{now:()=>0},requestAnimationFrame:fn=>raf=fn,HTMLButtonElement:Button,console,Math:myMath,JSON};
 vm.createContext(env);
-let src=fs.readFileSync(path.join(__dirname,'..','game.js'),'utf8').replace("setMode('title');requestAnimationFrame(tick);","setMode('title');globalThis.test={start,newState,interact,showMap,showJournal,pause,closePanel,save,readSave,isWalkable,getPlaces:()=>places,getRelics:()=>relics,getCaches:()=>caches,getCrates:()=>crates,camp,shop,fortune,sanctuary,landAt,getPlayer:()=>player,getState:()=>state,tick,render,keys,getMode:()=>mode,getEnemies:()=>enemies,enemyKinds,weapons,makeEnemies,attack,updateCombat,damagePlayer,currentWeapon,buyOrEquip,showInventory,showShop,showFortune,gamble,hitEnemy,resetEnemy,getProjectiles:()=>projectiles,setCd:()=>{attackCooldown=0;hurtCooldown=0;dashTimer=0},setAim:(a)=>{aimAngle=a},configureWorld,enemyStats,openCrate,activateBoss,spawnBoss,getBoss:()=>boss,bossPhase,remainingObjective,arenaSites,cleanseSeal,completeBoss,nextChapter,playerRank,maxHp,gainXP,enemyXP,enemyLevel,skillPoints,changeBuild,showProgression,discoverRune,addPotions,damageValue,attackTime,bonus,MAX_POTIONS,ENEMY_CAPS,SKILL_BRANCHES,RUNES,dash,usePotion,updateBoss,drawMap,getStamina:()=>stamina,CHAPTERS};requestAnimationFrame(tick);");
+let src=fs.readFileSync(path.join(__dirname,'..','game.js'),'utf8').replace("setMode('title');requestAnimationFrame(tick);","setMode('title');globalThis.test={start,newState,interact,showMap,showJournal,pause,closePanel,save,readSave,isWalkable,landAt,getPlaces:()=>places,getCrates:()=>crates,getPlayer:()=>player,getState:()=>state,tick,render,keys,getMode:()=>mode,getScene:()=>scene,getEnemies:()=>enemies,getBoss:()=>boss,getGates:()=>gates,enemyKinds,weapons,attack,updateCombat,damagePlayer,currentWeapon,buyOrEquip,showInventory,showShop,showFortune,gamble,hitEnemy,resetEnemy,getProjectiles:()=>projectiles,setCd:()=>{attackCooldown=0;hurtCooldown=0;dashTimer=0},arenaSites,cleanseSeal,playerRank,maxHp,gainXP,enemyXP,enemyLevel,skillPoints,changeBuild,showProgression,discoverRune,addPotions,damageValue,attackTime,bonus,MAX_POTIONS,ENEMY_CAPS,SKILL_BRANCHES,RUNES,dash,usePotion,updateBoss,drawMap,getStamina:()=>stamina,CHAPTERS,PUZZLES,ABILITIES,GATES,REGION_LAYOUT,travelDungeon,exitDungeon,activateBoss,capAt,regionIndex,progressStage,objectiveText,kindleEclipse,useMechanism,openGate,lightLantern,canEnter,remainingObjective};requestAnimationFrame(tick);");
 vm.runInContext(src,env);const t=env.test;
-function start(seed,level=1){const fresh=t.newState();fresh.seed=seed;fresh.level=level;fresh.introSeen=true;t.start(fresh);assert.equal(t.getMode(),'play')}
-function reachable(){const p=t.getPlayer();const step=12,cols=216,rows=164,seen=new Uint8Array(cols*rows),q=[];let sx=Math.round(p.x/step),sy=Math.round(p.y/step);q.push(sy*cols+sx);seen[q[0]]=1;for(let i=0;i<q.length;i++){let k=q[i],x=k%cols,y=Math.floor(k/cols);for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){let a=x+dx,b=y+dy;if(a<0||b<0||a>=cols||b>=rows)continue;let z=b*cols+a;if(!seen[z]&&t.isWalkable(a*step,b*step)){seen[z]=1;q.push(z)}}}
- const arena=t.arenaSites(6);assert.equal(arena.length,6,'six connected arena summons');for(const site of arena)assert(t.isWalkable(site.x,site.y));
- for(const place of [...t.getPlaces(),...t.getEnemies(),...arena]){let ok=false;for(let yy=Math.round(place.y/step)-3;yy<=Math.round(place.y/step)+3;yy++)for(let xx=Math.round(place.x/step)-3;xx<=Math.round(place.x/step)+3;xx++)if(seen[yy*cols+xx]&&Math.hypot(xx*step-place.x,yy*step-place.y)<42)ok=true;assert(ok,'unreachable '+(place.name||place.kind)+' level '+t.getState().level+' seed '+t.getState().seed);}
- assert.equal(t.getCrates().length,8);assert.equal(t.getRelics().length,t.getState().level===1?6:4);assert.equal(new Set(t.getEnemies().map(e=>e.kind)).size,6);
- console.log('Seed',t.getState().seed,'chapter',t.getState().level,'reachable locations',t.getPlaces().length,'enemies',t.getEnemies().length);return q.length
-}
-assert.equal(t.getMode(),'title');start(38473);reachable();let p=t.getPlayer(),s=t.getState();assert.equal(s.hp,100);assert.equal(s.coins,0);assert.equal(t.currentWeapon().id,'blade');
-const loc=t.getPlaces().map(a=>[a.id,a.x,a.y]);start(38473);assert.deepEqual(JSON.stringify(t.getPlaces().map(a=>[a.id,a.x,a.y])),JSON.stringify(loc));start(981773);assert.notEqual(JSON.stringify(t.getPlaces().map(a=>[a.id,a.x,a.y])),JSON.stringify(loc));reachable();
-for(const seed of [0,1,92836401,2147483645])for(const level of [1,2,3]){start(seed,level);reachable()}
-console.log('PASS deterministic and diverse seeded layouts, 14 worlds all reachable.');
-// Full campaign, old mechanics and new mechanics.
-start(556677);p=t.getPlayer();s=t.getState();const py=p.y;t.keys.add('w');for(let i=1;i<=9;i++)t.tick(i*50);t.keys.clear();assert(p.y<py);assert(t.dash());assert(t.getStamina()<100);t.setCd();s.hp=40;const before=s.potions;assert(t.usePotion());assert.equal(s.potions,before-1);assert(s.hp>40);
-t.showMap();assert.equal(t.getMode(),'map');t.closePanel();t.showJournal();assert.equal(t.getMode(),'journal');t.closePanel();t.pause();assert.equal(t.getMode(),'pause');t.closePanel();
-let e=t.getEnemies().find(e=>e.kind==='moss');p.x=e.x;p.y=e.y+24;let balance=s.coins;while(e.hp>0){t.setCd();let hp=e.hp;t.attack();assert(e.hp<hp,'basic attack');}p.x=e.x;p.y=e.y;t.updateCombat(.016);assert.equal(s.coins,balance+e.stats.reward);
-// Fortune, shop, potion & loot.
-p.x=t.shop.x;p.y=t.shop.y+20;t.interact();assert.equal(t.getMode(),'shop');s.coins=500;assert(t.buyOrEquip('iron'));assert.equal(s.coins,150);assert(!t.buyOrEquip('sunblade'));get('buyPotion').onclick();assert.equal(s.coins,75);t.closePanel();
-p.x=t.fortune.x;p.y=t.fortune.y+20;t.interact();assert.equal(t.getMode(),'fortune');myMath.random=()=>.1;assert(t.gamble(25));assert.equal(s.coins,100);myMath.random=()=>.9;assert(t.gamble(25));assert.equal(s.coins,75);assert.equal(t.gamble(-5),false);t.closePanel();
-for(let level=1;level<=3;level++){
- s=t.getState();p=t.getPlayer();assert.equal(s.level,level);
- // Each of the 8 chests can be opened exactly once; guaranteed rare item equips.
- for(const crate of t.getCrates()){p.x=crate.x;p.y=crate.y+20;const oldCoins=s.coins;assert(t.openCrate(crate));assert(s.coins>oldCoins);t.closePanel();assert(!t.openCrate(crate));}
- assert.equal(s.opened.length,8);const treasure=t.CHAPTERS[level-1].treasure;assert(s.owned.includes(treasure));t.showInventory();assert(t.buyOrEquip(treasure));t.closePanel();
- // Check scaling from early to late island.
- const scaled=t.getEnemies().find(e=>e.kind==='moss');assert(scaled.stats.level<=t.ENEMY_CAPS[level-1]);assert(scaled.stats.level>=Math.max(1,Math.min(t.ENEMY_CAPS[level-1],t.playerRank())-1));
- for(const r of t.getRelics()){p.x=r.x;p.y=r.y+30;t.interact();assert(s.lit.includes(r.id));t.closePanel()}
- assert.equal(s.lit.length,level===1?6:4);
- p.x=t.sanctuary.x;p.y=t.sanctuary.y+30;t.interact();assert.equal(get('panelTitle').textContent,t.CHAPTERS[level-1].guardian);get('challenge').onclick();assert(s.bossActive);
- const b=t.getBoss();assert.equal(b.hp,t.CHAPTERS[level-1].bossHp);assert.equal(t.bossPhase(b),1);p.x=b.x;p.y=b.y+65;b.cooldown=0;t.updateBoss(b,.05);assert(b.windup>0);for(let i=0;i<19;i++)t.updateBoss(b,.05);assert(b.cooldown>0,'Boss resolves telegraphed attack');
- // Render guardian and chest scenes without exceptions.
- t.render(2);
- // Player death resets boss, retains gear and progression.
- if(level===1){const coins=s.coins;s.hp=3;t.setCd();t.damagePlayer(100);assert.equal(s.hp,t.maxHp());assert.equal(s.coins,coins);assert.equal(p.x,t.camp.x);assert.equal(b.hp,b.maxHp);}
- // Real attack method deals damage; choose melee for deterministic simulation.
- t.showInventory();assert(t.buyOrEquip('iron'));t.closePanel();p.x=b.x;p.y=b.y+35;t.setCd();
- const rewardStart=s.coins,xpStart=s.xp,killsStart=s.kills;let swings=0,waves=0;
- // Distinct phase gates and true invulnerability; kill then reset the first encounter to verify cleanup.
- while(!s.bossDefeated){
-  if(!b.shield){
-   p.x=b.x;p.y=b.y+35;t.setCd();let hp=b.hp;t.attack();assert(b.hp<hp||b.shield,'boss damaged by weapon');
-   if(++swings>350)throw Error('too many swings');
-  }else{
-   waves++;const shield=b.shield,hp=b.hp,phase=b.phase;assert(!t.hitEnemy(b,99999,0));assert.equal(b.hp,hp);assert.equal(s.coins,rewardStart);assert.equal(s.xp,xpStart);
-   assert(get('bossHP').textContent.includes('INVINCIBLE'));
-   if(shield==='wards'){
-    const wards=t.getEnemies().filter(e=>e.ward&&e.hp>0);assert.equal(wards.length,b.life+1);
-    assert(wards.every(e=>t.isWalkable(e.x,e.y)&&e.stats.level<=5));t.render(2);
-    // One kill cannot break the shield and produces no repeatable currency or XP.
-    let first=wards[0];p.x=first.x;p.y=first.y+18;t.hitEnemy(first,9999,0);assert.equal(b.shield,'wards');assert.equal(t.remainingObjective(b),wards.length-1);assert.equal(s.coins,rewardStart);assert.equal(s.xp,xpStart);
-    // Retreat mid-wave and confirm all lives/summons reset. Only do this on the first attempt.
-    if(waves===1){p.x=t.camp.x;p.y=t.camp.y;t.updateBoss(b,.05);assert.equal(b.life,1);assert.equal(b.hp,b.maxHp);assert(!b.shield);assert(!t.getEnemies().some(e=>e.ward));p.x=b.x;p.y=b.y+35;continue}
-    for(const ward of wards.slice(1)){p.x=ward.x;p.y=ward.y+18;let tries=0;while(ward.hp>0){t.setCd();t.attack();if(++tries>30)throw Error('ward failed to die')}}
-    assert(!b.shield);assert.equal(b.hp,b.maxHp);assert(!t.getEnemies().some(e=>e.ward));
-   }else if(shield==='seals'){
-    assert.equal(b.seals.length,3);assert.equal(t.remainingObjective(b),3);p.x=t.camp.x;p.y=t.camp.y;assert(!t.cleanseSeal(p,b.seals[0].id));
-    const seals=[...b.seals];for(const seal of seals){p.x=seal.x;p.y=seal.y;t.interact();assert(seal.done)}
-    assert(!b.shield);assert.equal(b.life,2);assert.equal(b.hp,b.maxHp);assert(!t.cleanseSeal(p,seals[0].id));
-   }else{
-    assert.equal(shield,'storm');assert.equal(hp,Math.ceil(b.maxHp*(4-phase)/3));const time=b.stormTime;
-    p.x=t.sanctuary.x+205;p.y=t.sanctuary.y;t.updateBoss(b,.1);assert.equal(b.stormTime,time,'cannot wait out the storm outside the ring');
-    p.x=t.sanctuary.x;p.y=t.sanctuary.y+70;s.hp=t.maxHp();b.cooldown=0;t.updateBoss(b,.05);assert(b.zones.length);assert.equal(b.attackType,'meteor');t.render(2);
-    // A telegraphed impact hurts a stationary player; subsequently evade each zone.
-    t.setCd();const hpBefore=s.hp;for(let i=0;i<20&&b.windup>0;i++)t.updateBoss(b,.05);assert(s.hp<hpBefore);
-    for(let i=0;i<400&&b.shield;i++){
-     if(b.windup>0&&b.zones.length){const spots=t.arenaSites(6);const safe=spots.find(q=>b.zones.every(z=>Math.hypot(q.x-z.x,q.y-z.y)>z.r+5));if(safe){p.x=safe.x;p.y=safe.y}}
-     t.updateBoss(b,.05)
-    }
-    assert(!b.shield);assert.equal(b.hp,hp);assert.equal(b.phase,phase);
-   }
-  }
+function start(seed=556677){const fresh=t.newState();fresh.seed=seed;fresh.introSeen=true;t.start(fresh);assert.equal(t.getMode(),'play')}
+const state=()=>t.getState(),player=()=>t.getPlayer(),place=id=>t.getPlaces().find(p=>p.id===id);
+function act(p,close=true){assert(p,'missing landmark');assert(t.isWalkable(p.x,p.y)||t.isWalkable(p.x,p.y+18),'landmark not walkable: '+p.id);player().x=p.x;player().y=p.y;t.interact();if(close&&t.getMode()!=='play')t.closePanel()}
+function bfs(){const step=12,cols=312,rows=220,seen=new Uint8Array(cols*rows),q=[];const a=player(),sx=Math.round(a.x/step),sy=Math.round(a.y/step);q.push(sy*cols+sx);seen[q[0]]=1;for(let i=0;i<q.length;i++){const k=q[i],x=k%cols,y=Math.floor(k/cols);for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const u=x+dx,v=y+dy;if(u<0||v<0||u>=cols||v>=rows)continue;const z=v*cols+u;if(!seen[z]&&t.isWalkable(u*step,v*step)){seen[z]=1;q.push(z)}}}return p=>{for(let y=Math.round(p.y/step)-3;y<=Math.round(p.y/step)+3;y++)for(let x=Math.round(p.x/step)-3;x<=Math.round(p.x/step)+3;x++)if(x>=0&&y>=0&&x<cols&&y<rows&&seen[y*cols+x]&&Math.hypot(x*step-p.x,y*step-p.y)<42)return true;return false}}
+function reachPlaces(st){const reached=bfs();for(const p of t.getPlaces()){if(t.getScene()==='overworld'&&p.stage>st)continue;if(t.getScene()==='overworld'&&!p.stage&&t.regionIndex(p.x,p.y)>st)continue;if(t.getScene()!=='overworld'&&['sanctuary','relic'].includes(p.type)&&!state().puzzles['d'+state().level].done)continue;assert(reached(p),`unreachable ${p.id} ${p.name} scene ${t.getScene()} region ${st}`)}return reached}
+function solve(id){const p=t.PUZZLES[id],q=state().puzzles[id];assert(!q.done);if(p.kind==='sequence'){act(place(id+'-'+p.target[0]));if(p.target.length>1){act(place(id+'-'+p.target[0]));assert.equal(q.values.length,0,'incorrect melody resets')}for(const i of p.target)act(place(id+'-'+i))}else if(p.kind==='clear'){for(let i=0;i<p.target.length;i++)act(place(id+'-'+i))}else if(p.kind==='linked'){// all lights can be solved from any arrangement by triangular toggles.
+ for(let i=0;i<3;i++)if(!q.values[i])act(place(id+'-'+i));
+}else if(p.kind==='mirrors'){for(let i=0;i<p.target.length;i++)while(q.values[i]!==p.target[i])act(place(id+'-'+i))}assert(q.done,id+' solved');const balance=state().coins;act(place(id+'-0'));assert.equal(state().coins,balance,'puzzle reward cannot be repeated')}
+function fight(stage){const s=state(),ch=t.CHAPTERS[stage-1];assert(!s.bossActive);act(place('guardian'),false);assert.equal(get('panelTitle').textContent,ch.guardian);get('challenge').onclick();assert(s.bossActive);const b=t.getBoss(),reward=s.coins,xp=s.xp,kills=s.kills;assert.equal(b.maxHp,ch.bossHp);assert.equal(t.arenaSites(6).length,6);player().x=b.x;player().y=b.y+45;b.cooldown=0;t.updateBoss(b,.05);assert(b.windup>0);
+ let steps=0,shields=0;while(!s.bossDefeated){if(++steps>900)throw Error('boss never died');if(b.shield){const hp=b.hp;assert(!t.hitEnemy(b,99999,0));assert.equal(b.hp,hp);assert.equal(s.coins,reward);assert.equal(s.xp,xp);shields++;
+ if(b.shield==='wards'){const ward=t.getEnemies().filter(e=>e.ward&&e.hp>0);assert.equal(ward.length,b.life+1);for(const e of ward)t.hitEnemy(e,9999,0);assert(!b.shield)}else if(b.shield==='seals'){assert.equal(b.seals.length,3);player().x=place('exit').x;player().y=place('exit').y;assert(!t.cleanseSeal(player(),b.seals[0].id));for(const q of [...b.seals]){player().x=q.x;player().y=q.y;t.interact();assert(q.done)}assert(!b.shield)}else if(b.shield==='storm'){const before=b.stormTime;player().x=place('guardian').x+205;player().y=place('guardian').y;t.updateBoss(b,.1);assert.equal(b.stormTime,before);player().x=place('guardian').x;player().y=place('guardian').y+70;s.hp=t.maxHp();for(let i=0;i<400&&b.shield;i++){if(b.windup>0&&b.zones.length){const spot=t.arenaSites(6).find(q=>b.zones.every(z=>Math.hypot(z.x-q.x,z.y-q.y)>z.r+4));if(spot){player().x=spot.x;player().y=spot.y}}t.updateBoss(b,.05)}assert(!b.shield)}else if(b.shield==='eclipse'){const p=b.brazier;player().x=place('exit').x;player().y=place('exit').y;assert(!t.kindleEclipse(p));player().x=p.x;player().y=p.y;t.interact();assert(!b.shield);assert.equal(b.exposeTime,14);if(shields===1){b.exposeTime=.05;t.updateBoss(b,.1);assert.equal(b.shield,'eclipse');continue}}else throw Error('unknown shield');continue}
+ player().x=b.x;player().y=b.y+35;t.setCd();const hp=b.hp;t.attack();if(t.currentWeapon().kind==='bow')for(let i=0;i<5&&b.hp===hp&&!b.shield;i++)t.updateCombat(.05);assert(b.hp<hp||b.shield,'player weapon attack deals damage');if(ch.bossMode==='eclipse'&&!s.bossDefeated)t.updateBoss(b,.48);
  }
- assert.equal(waves,level===1?3:level===2?1:2);assert.equal(s.coins,rewardStart+b.stats.reward);assert.equal(s.xp,xpStart+b.stats.xp);assert.equal(s.kills,killsStart+1);
- assert(s.bossDefeated);assert.equal(s.history.length,level);assert.equal(s.coins>=0,true);
- if(level<3){assert.equal(t.getMode(),'dialog');assert(t.nextChapter());assert.equal(t.getState().level,level+1);assert.equal(t.getState().opened.length,0);assert.equal(t.getState().lit.length,0);t.closePanel();}
- else{assert(s.win);assert.equal(t.getMode(),'victory');assert.equal(get('panelTitle').textContent,'The last dawn');assert.equal(s.totalLanterns,14);assert.equal(s.totalCrates,24);t.closePanel();}
- console.log('PASS chapter',level,'unique multi-stage boss, all chests, progression.');
+ assert.equal(s.coins,reward+b.stats.reward);assert.equal(s.xp,xp+b.stats.xp);assert.equal(s.kills,kills+1);assert(shields>=1);assert(s.defeated.includes(stage));assert.equal(s.lit.includes('lantern-'+stage),false,'boss victory does not light lantern');assert.equal(s.win,stage===4);assert(!t.activateBoss());if(t.getMode()!=='play')t.closePanel();console.log('PASS guardian',stage,ch.guardian,shields,'shield phases');}
+start();let s=state(),p=player();assert.equal(t.getScene(),'overworld');assert.equal(s.coins,0);assert.equal(t.currentWeapon().id,'blade');assert(!t.canEnter(1));assert(!t.canEnter(4));assert(!t.travelDungeon(1));assert(!t.activateBoss());
+// Actual movement, health and menu basics.
+const y=p.y;t.keys.add('w');for(let i=1;i<=9;i++)t.tick(i*50);t.keys.clear();assert(p.y<y);assert(t.dash());assert(t.getStamina()<100);t.setCd();s.hp=40;const pot=s.potions;assert(t.usePotion());assert.equal(s.potions,pot-1);t.showMap();assert.equal(t.getMode(),'map');t.closePanel();t.showJournal();assert.equal(t.getMode(),'journal');t.closePanel();t.pause();assert.equal(t.getMode(),'pause');t.closePanel();t.render(1);
+// Gate and required art enforcement.
+let reached=reachPlaces(1);assert(!reached(place('camp-2')));assert(!reached(place('camp-3')));assert(!reached(place('camp-4')));assert(!t.openGate(place('stonepass')));act(place('o1-1'));assert.equal(s.puzzles.o1.values.length,0);assert(!t.canEnter(1));act(place('mentor'));assert(s.abilities.includes('resonance'));assert.equal(s.abilities.length,1);
+// Persistence and economy.
+act(place('shop-1'),false);s.coins=500;assert(t.buyOrEquip('iron'));assert.equal(s.coins,150);assert(!t.buyOrEquip('sunblade'));get('buyPotion').onclick();assert.equal(s.coins,75);t.closePanel();act(place('fortune'),false);myMath.random=()=>.1;assert(t.gamble(25));assert.equal(s.coins,100);myMath.random=()=>.9;assert(t.gamble(25));assert.equal(s.coins,75);assert(!t.gamble(-5));t.closePanel();
+const originalMap=JSON.stringify(t.getPlaces().map(p=>[p.id,p.x,p.y]));const seed=s.seed;
+for(let stage=1;stage<=4;stage++){
+ s=state();assert.equal(t.getScene(),'overworld');assert.equal(s.lit.length,Math.min(3,stage-1));reached=reachPlaces(stage);
+ if(stage<4){assert(!reached(place('camp-'+(stage+1))),'next region still inaccessible');assert(!t.travelDungeon(stage));solve('o'+stage);assert(t.canEnter(stage))}else assert(t.canEnter(4));
+ const portal=place('entrance-'+stage);act(portal);assert.equal(t.getScene(),'d'+stage);assert.equal(s.scene,'d'+stage);const door=t.getGates()[0];assert(!t.isWalkable(78*24,48*24),'boss door physically locked');assert(!t.activateBoss());reached=reachPlaces(stage);assert(!reached(place('guardian')));
+ if(stage<=3){const chest=place('crate-'+stage+'-0');const gold=s.coins;act(chest);assert(s.owned.includes(t.CHAPTERS[stage-1].treasure));assert(s.coins>gold);act(chest);assert.equal(s.opened.filter(id=>id===chest.id).length,1);t.showInventory();assert(t.buyOrEquip(t.CHAPTERS[stage-1].treasure));t.closePanel();}
+ solve('d'+stage);assert(t.isWalkable(78*24,48*24));reached=reachPlaces(stage);assert(reached(place('guardian')));assert(t.arenaSites(6).every(q=>reached(q)));
+ // Save mid-dungeon and reload: gates/chests/abilities and position are preserved.
+ t.save();const savedBefore=t.readSave(),opened=JSON.stringify(s.opened);t.start(savedBefore);s=state();assert.equal(t.getScene(),'d'+stage);assert(s.puzzles['d'+stage].done);assert.equal(JSON.stringify(s.opened),opened);assert(t.isWalkable(78*24,48*24));
+ // The lantern cannot be lit before a defeated guardian.
+ if(stage<=3){act(place('lantern-'+stage));assert(!s.lit.includes('lantern-'+stage))}
+ if(stage===1){act(place('guardian'),false);get('challenge').onclick();const b=t.getBoss();player().x=b.x;player().y=b.y+30;t.hitEnemy(b,b.maxHp,0);assert.equal(b.shield,'wards');player().x=place('exit').x;player().y=place('exit').y;t.updateBoss(b,.05);assert.equal(b.life,1);assert(!b.shield);assert(!t.getEnemies().some(e=>e.ward));t.save();t.start(t.readSave());s=state();assert(s.bossActive);assert.equal(t.getBoss().hp,t.getBoss().maxHp);act(place('exit'));assert.equal(t.getScene(),'overworld');act(place('entrance-1'));assert(!state().bossActive);s=state()}
+ fight(stage);s=state();if(stage===4){assert(s.win);break}
+ assert(s.abilities.includes(t.CHAPTERS[stage-1].ability));assert.equal(s.lit.length,stage-1);act(place('lantern-'+stage));assert.equal(s.lit.length,stage);const cash=s.coins;act(place('lantern-'+stage));assert.equal(s.coins,cash);act(place('exit'));assert.equal(t.getScene(),'overworld');assert.equal(JSON.stringify(t.getPlaces().map(p=>[p.id,p.x,p.y])),originalMap,'overworld stable after dungeon');assert(!t.isWalkable((stage===1?51:stage===2?103:130)*24,(stage===1?56:stage===2?80:33)*24));const gate=place(t.GATES[stage-1].id);act(gate);assert(s.gates.includes(gate.id));assert(t.isWalkable((stage===1?51:stage===2?103:130)*24,(stage===1?56:stage===2?80:33)*24));const firstCamp=place('camp-'+(stage+1));reached=bfs();assert(reached(firstCamp),'new region physically reachable');
+ // Camps become fast travel destinations only after being visited. Side quests pay once.
+ act(firstCamp);assert(s.visitedCamps.includes(stage+1));act(place('camp-'+stage),false);assert(get('panelContent').innerHTML.includes('travel-camp-'+(stage+1)));get('travel-camp-'+(stage+1)).onclick();assert.equal(player().x,firstCamp.x);assert.equal(t.getMode(),'play');for(let i=0;i<2;i++)act(place('cache-'+stage+'-'+i));const beforeQuest=s.coins;act(place('quest-'+stage),false);get('questDone').onclick();assert(s.completedQuests.includes(stage));assert(s.coins>beforeQuest);const questCash=s.coins;act(place('quest-'+stage),false);get('questDone').onclick();assert.equal(s.coins,questCash);
+ // A return to an earlier area reveals a cache and a unique rune.
+ const secret=place('secret-'+stage);act(secret);assert(s.opened.includes(secret.id));assert(s.runeDiscoveries.includes(secret.rune));console.log('PASS region',stage,'surface puzzle, dungeon puzzle, lantern, art, next gate, secret');
 }
-t.save();const saved=t.readSave();assert.equal(saved.level,3);assert(saved.win);assert.equal(saved.totalCrates,24);assert.equal(saved.totalLanterns,14);assert.equal(saved.history.length,3);t.start(saved);assert(t.getState().win);assert.equal(t.getMode(),'victory');assert.equal(t.getState().owned.length,saved.owned.length);
-const old=t.newState();for(const k of ['seed','level','xp','potions','opened','bossActive','bossDefeated','history','totalCrates','totalLanterns','totalKeepsakes','deaths'])delete old[k];old.lit=['salt'];old.coins=37;old.owned=['blade','bow'];old.equipped='bow';old.introSeen=true;t.start(old);assert.equal(t.getState().seed,0);assert.equal(t.getState().lit.length,1);assert.equal(t.getState().coins,37);assert(t.getState().owned.includes('bow'));assert.equal(t.currentWeapon().id,'bow');
-// Progression: level-matched enemies, per-island cap, strict overlevel XP, rune choice and persistence.
-start(556677);s=t.getState();p=t.getPlayer();
-assert(t.getEnemies().every(e=>e.stats.level===1));assert.equal(t.skillPoints(),0);
-assert(!t.changeBuild(null,'skill','might'));assert(!t.changeBuild(null,'skill','tempo'));
-t.gainXP(45*16);assert.equal(t.playerRank(),5);assert.equal(t.skillPoints(),4);
-for(const enemy of t.getEnemies()){t.resetEnemy(enemy);assert([4,5].includes(enemy.stats.level))}
-const w=t.currentWeapon(),baseDamage=t.damageValue(w),baseHp=t.maxHp();
-assert(t.changeBuild(null,'skill','might'));assert(!t.changeBuild(null,'skill','tempo'));assert(t.changeBuild(null,'skill','might'));assert(t.changeBuild(null,'skill','tempo'));assert(t.attackTime(w)<w.cooldown);assert(t.changeBuild(null,'skill','vitality'));assert.equal(t.maxHp(),baseHp+10);assert(t.damageValue(w)>baseDamage);assert.equal(t.skillPoints(),0);assert(!t.changeBuild(null,'skill','armor'));
-const low=t.enemyStats('moss',p,1),high=t.enemyStats('moss',p,5);assert(low.xp<high.xp);assert(high.hp>low.hp);assert(high.damage>low.damage);
-const xp5=t.enemyXP({kind:'moss',stats:high});t.gainXP(45*25-s.xp);assert.equal(t.playerRank(),6);assert(t.enemyXP({kind:'moss',stats:high})<=Math.max(1,xp5*.05));assert(t.getEnemies().every(e=>e.stats.level<=5));
-for(const [stage,rank,cap] of [[1,30,5],[2,30,15],[3,30,30],[2,8,15],[3,18,30]]){
- const fresh=t.newState();fresh.seed=556677;fresh.level=stage;fresh.xp=45*(rank-1)**2;fresh.introSeen=true;t.start(fresh);const target=Math.min(rank,cap);
- assert(t.getEnemies().every(e=>e.stats.level>=target-1&&e.stats.level<=target));assert(t.spawnBoss().stats.level<=cap);
-}
-start(556677);s=t.getState();p=t.getPlayer();s.potions=4;const chest=t.getCrates()[0];p.x=chest.x;p.y=chest.y;assert(t.openCrate(chest));assert.equal(s.potions,5);assert.equal(s.build.pending.length,1);assert(get('panelContent').innerHTML.includes('RUNE DISCOVERED'));assert(get('panelContent').innerHTML.includes('+1'));t.closePanel();
-assert(t.changeBuild(null,'rune',{id:chest.rune}));assert(!t.discoverRune(chest.rune));assert(!t.changeBuild(null,'rune',{id:'comet'}));
-for(const id of ['oak','wind','tide','silver'])assert(t.discoverRune(id));
-assert(t.changeBuild(null,'rune',{id:'oak'}));assert(t.changeBuild(null,'rune',{id:'wind'}));assert.equal(s.build.runes.length,3);assert(!t.changeBuild(null,'rune',{id:'tide'}));assert(!t.changeBuild(null,'rune',{id:'tide',replace:'not-owned'}));
-const boosted=t.maxHp();t.showProgression('runes');assert(get('panelContent').innerHTML.includes('Replace Oakheart Rune'));get('replace-oak').onclick();assert.equal(s.build.runes.length,3);assert(!s.build.runes.includes('oak'));assert(s.build.runes.includes('tide'));assert(t.maxHp()<boosted);
-assert(t.changeBuild(null,'rune',{id:'silver',decline:true}));assert(!s.build.pending.includes('silver'));assert(!t.discoverRune('silver'));t.closePanel();
-s.coins=1000;p.x=t.shop.x;p.y=t.shop.y+20;t.interact();const cash=s.coins;get('buyPotion').onclick();assert.equal(s.coins,cash);assert.equal(s.potions,5);t.closePanel();
-t.save();const build=JSON.stringify(s.build);t.start(t.readSave());assert.equal(JSON.stringify(t.getState().build),build);assert.equal(t.getState().potions,5);
-const corrupt=t.newState();corrupt.potions=99;corrupt.runeDiscoveries=['oak','wind','ember','tide'];corrupt.build={skills:{mastery:99,might:99},runes:['oak','wind','ember','tide'],pending:['oak','tide']};corrupt.introSeen=true;t.start(corrupt);assert.equal(t.getState().potions,5);assert.equal(t.getState().build.runes.length,3);assert.equal(Object.keys(t.getState().build.skills).length,0);
-console.log('PASS progression, skill prerequisites, rune cap/replacement/decline, potion cap, XP penalty, enemy scaling, save migration.');
-console.log('PASS complete campaign, victory, save resume, legacy migration, weapons, loot, dash, potion, XP, enemy progression, coin wager.');
-
-if(process.argv.includes('--stress')){
- let total=0;
- for(let i=0;i<20;i++){const seed=(Math.imul(i+1,2654435761)>>>0)%2147483646+1;for(let level=1;level<=3;level++){start(seed,level);reachable();total++}}
- console.log('STRESS PASS:',total,'random seeded worlds.');
-}
+assert(state().win);assert.equal(state().lit.length,3);assert.equal(state().defeated.length,4);t.save();t.start(t.readSave());assert(state().win);assert.equal(t.getMode(),'victory');t.closePanel();act(place('exit'));assert.equal(t.getScene(),'overworld');assert.equal(state().seed,seed);assert.equal(JSON.stringify(t.getPlaces().map(p=>[p.id,p.x,p.y])),originalMap);
+console.log('PASS whole campaign, four unique bosses, save/reload and stable connected world.');
+// Validate level caps and rune/potion constraints.
+start();s=state();t.gainXP(45*16);assert.equal(t.playerRank(),5);for(const e of t.getEnemies()){t.resetEnemy(e);assert([4,5].includes(e.stats.level))}assert(t.changeBuild(null,'skill','might'));assert(!t.changeBuild(null,'skill','tempo'));assert(t.changeBuild(null,'skill','might'));assert(t.changeBuild(null,'skill','tempo'));assert(t.changeBuild(null,'skill','vitality'));assert.equal(t.skillPoints(),0);t.gainXP(45*25-s.xp);for(const e of t.getEnemies().filter(e=>t.capAt(e)===5)){t.resetEnemy(e);assert(e.stats.level<=5);assert(t.enemyXP(e)<=Math.max(1,e.stats.xp*.05))}t.gainXP(45*29*29-s.xp);for(const e of t.getEnemies()){t.resetEnemy(e);assert(e.stats.level<=t.capAt(e));assert(e.stats.level>=t.capAt(e)-1)}s.potions=4;assert.equal(t.addPotions(null,99),1);assert.equal(s.potions,5);for(const id of ['oak','wind','ember','tide','silver'])assert(t.discoverRune(id));for(const id of ['oak','wind','ember'])assert(t.changeBuild(null,'rune',{id}));assert(!t.changeBuild(null,'rune',{id:'tide'}));assert(t.changeBuild(null,'rune',{id:'tide',replace:'oak'}));assert.equal(s.build.runes.length,3);assert(t.changeBuild(null,'rune',{id:'silver',decline:true}));t.save();t.start(t.readSave());assert.equal(state().build.runes.length,3);assert.equal(state().potions,5);console.log('PASS XP caps, skill tree, rune swap/decline and potion caps.');
+if(process.argv.includes('--stress')){for(const seed of [1,2,92836401,2147483645,777878,385064]){start(seed);reachPlaces(1);act(place('mentor'));for(let i=1;i<=3;i++){solve('o'+i);act(place('entrance-'+i));reachPlaces(i);solve('d'+i);assert(bfs()(place('guardian')));assert.equal(t.arenaSites(6).length,6);act(place('exit'));const s=state();s.abilities.push(t.CHAPTERS[i-1].ability);s.lit.push('lantern-'+i);s.defeated.push(i);act(place(t.GATES[i-1].id));reachPlaces(i+1)}act(place('entrance-4'));reachPlaces(4);solve('d4');assert(bfs()(place('guardian')));assert.equal(t.arenaSites(6).length,6);console.log('PASS seeded reachability for every region/dungeon',seed)}}

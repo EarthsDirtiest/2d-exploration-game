@@ -95,3 +95,6 @@
 @media(max-width:680px){.boss-status{font-size:10px}.boss-life{height:7px}.boss-tracks{margin-top:5px}}
 @media(max-width:680px) and (orientation:portrait){#bossHud:not([hidden])~#near{bottom:274px}}
 @media(min-width:651px) and (min-height:501px){#partyHud:not([hidden])~.boss-hud{top:64px}}
+/* The connected-world campaign */
+.puzzle-info{padding:14px;border:1px solid #aebd8d85;background:#1a3033;color:#f6dfa4;font:600 14px/1.5 system-ui;margin:16px 0}.objective p{font-size:15px;line-height:1.35}.mapcaption #mapIsland{max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.world-map{max-height:58vh;object-fit:contain;background:#101b22}.boss-hud{z-index:3}.title-panel .intro{max-width:430px}.title-panel .controls-note{line-height:1.5}.victory-stats b{font-size:clamp(17px,3vw,26px)}
+@media(max-width:680px){.objective p{font-size:13px;margin:6px 0 8px}.objective{padding:10px 11px}.mapcaption #mapIsland{max-width:86px}.world-map{max-height:46vh}}
