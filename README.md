@@ -67,12 +67,16 @@ Run:
 
 ```sh
 node --check game.js
+node tests/boss-render.test.cjs
+node tests/controller.test.cjs
 node tests/game.test.cjs --stress
 node tests/multiplayer.test.cjs
 node tests/transport.test.cjs
 ```
 
-The current game tests execute the actual JavaScript in a minimal DOM/Canvas mock. They verify connected-world pathfinding, locked region and dungeon doors, the required arts, wrong-answer resets, all seven puzzles, four different boss encounters, shield invulnerability, one-time rewards, lantern lighting, final victory, returns to earlier regions, quests, camp travel, deterministic seeded landmarks, save/reload, economy and progression caps. Stress mode tests six additional seeds across the four regions and four dungeons. The second test verifies that multiplayer is disabled. The retained transport test exercises the legacy relay independently; it is not active in the game.
+The current game tests execute the actual JavaScript in a minimal DOM/Canvas mock. They verify connected-world pathfinding, locked region and dungeon doors, the required arts, wrong-answer resets, all seven puzzles, four different boss encounters, shield invulnerability, one-time rewards, lantern lighting, final victory, returns to earlier regions, quests, camp travel, deterministic seeded landmarks, save/reload, economy and progression caps. Stress mode tests six additional seeds across the four regions and four dungeons. The boss-render regression checks the actual animation frame after challenging each guardian, strict gradient validation, player/boss drawing, movement, attacks, shield phases and resuming an active encounter. When the optional `@napi-rs/canvas` package is installed, run `node tests/boss-render.test.cjs --native-canvas` to exercise native rendering as well. The controller test simulates standard gamepad input. The multiplayer test verifies that multiplayer is disabled. The retained transport test exercises the legacy relay independently; it is not active in the game.
+
+See [BUGS.md](BUGS.md) for the defect log and regression details.
 
 Before marketing as a fully polished v1.0, complete first-time-player playtests on both desktop and touch devices, measure completion-time and difficulty, tune readability and the optional shop economy based on feedback, and check accessibility and browser compatibility. The campaign is playable without those future polish tasks.
 

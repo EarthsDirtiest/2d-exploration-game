@@ -868,7 +868,8 @@ function clearBossSummons(){
  projectiles=projectiles.filter(p=>p.life>0)
 }
 function makeBoss(size=1){
- const ch=chapter(),partySize=clamp(Math.floor(size)||1,1,4),hp=Math.round(ch.bossHp*(1+.4*(partySize-1))),k={...enemyKinds.boss,name:ch.guardian,hp,damage:ch.bossDamage,color:ch.bossColor,reward:ch.bossReward,xp:ch.bossXP,level:ENEMY_CAPS[worldStage-1]};
+ // Use the declared chapter RGB color; an undefined glow color aborts Canvas rendering.
+ const ch=chapter(),partySize=clamp(Math.floor(size)||1,1,4),hp=Math.round(ch.bossHp*(1+.4*(partySize-1))),k={...enemyKinds.boss,name:ch.guardian,hp,damage:ch.bossDamage,color:/^#[0-9a-f]{6}$/i.test(ch.color)?ch.color:enemyKinds.boss.color,reward:ch.bossReward,xp:ch.bossXP,level:ENEMY_CAPS[worldStage-1]};
  const x=sanctuary.x,y=sanctuary.y-45;
  return {x,y,homeX:x,homeY:y,type:'enemy',kind:'boss',stats:k,hp,maxHp:hp,respawn:0,windup:0,cooldown:1.1,flash:0,dir:1,active:true,seed:0,move:0,pattern:0,targetX:x,targetY:y,phase:1,life:1,lives:ch.bossLives,mode:ch.bossMode,partySize,shield:'',seals:[],zones:[],stormTime:0,exposeTime:0,eclipseRound:0,brazier:null,retreat:false};
 }
