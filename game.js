@@ -3,7 +3,25 @@
 const $=id=>document.getElementById(id);
 const canvas=$('world'),c=canvas.getContext('2d',{alpha:false}),mini=$('minimap').getContext('2d');
 const TILE=24,COLS=108,ROWS=82,W=COLS*TILE,H=ROWS*TILE,FOG=6,FW=Math.ceil(COLS/FOG),FH=Math.ceil(ROWS/FOG);
-const SAVE='lantern-wilds-v1';
+const SAVE='lantern-wilds-v1', CHARACTER_SAVE='lantern-wilds-character-v1';
+const APPEARANCE={
+ skin:[['Sand','#ddba91'],['Peach','#f2c8a9'],['Olive','#b78e62'],['Copper','#946342'],['Deep','#684734']],
+ coat:[['Moss','#587b7a'],['Crimson','#a45252'],['Ocean','#476d9e'],['Plum','#7964a2'],['Gold','#ae873f'],['Charcoal','#515b61'],['Rose','#bb779a'],['Pine','#476b43']],
+ hair:[['Copper','#b06647'],['Chestnut','#6c4735'],['Black','#343439'],['Blonde','#d9b667'],['Silver','#d0d5d5'],['Violet','#82659b']],
+ style:[['Short','short'],['Long','long'],['Hood','hood']],
+ trim:[['Gold','#e1b870'],['Silver','#c4d5d9'],['Red','#e28d83'],['Green','#a5d19b'],['Blue','#a4c6ec']]
+};
+function cleanCharacter(value){const a=value&&typeof value==='object'?value:{};const out={name:typeof a.name==='string'?a.name.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,20):''};out.name=out.name||'Wayfarer';for(const [key,options] of Object.entries(APPEARANCE))out[key]=options.some(x=>x[1]===a[key])?a[key]:options[0][1];return out}
+function readCharacter(){try{return cleanCharacter(JSON.parse(localStorage.getItem(CHARACTER_SAVE)||'null'))}catch{return cleanCharacter(null)}}
+let character=readCharacter(),mp=null;
+const escapeHtml=s=>String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+function hostActive(){return !!(mp&&mp.host&&mp.started)}
+function guestActive(){return !!(mp&&!mp.host&&mp.started)}
+function remoteActors(){return mp&&mp.started?(mp.host?[...mp.members.values()]:mp.remote):[]}
+function allActors(){return [player,...(hostActive()?remoteActors():[])]}
+function nearestActor(at){return allActors().reduce((best,a)=>dist(at,a)<dist(at,best)?a:best,player)}
+function onlineNotice(message){if(!mp)return;if(mp.host)mp.net?.broadcast({type:'notice',message});toast(message)}
+
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 let worldSeed=0,worldStage=1;
 const rand=(x,y,n=0)=>{let v=Math.sin(x*127.1+y*311.7+n*74.7+worldSeed*.00173+(worldStage-1)*19.317)*43758.5453;return v-Math.floor(v)};
@@ -236,7 +254,7 @@ function numberOr(v,fallback=0,max=99999999){return Number.isSafeInteger(v)&&v>=
 function playerRank(){return Math.min(20,1+Math.floor(Math.sqrt(state.xp/45)))}
 function maxHp(){return 100+(playerRank()-1)*9}
 function damageValue(w){return Math.round(w.damage*(1+(playerRank()-1)*.045))}
-function gainXP(amount){const old=playerRank();state.xp+=amount;if(playerRank()>old){state.hp=Math.min(maxHp(),state.hp+22);toast('Level '+playerRank()+' · stronger attacks and more health!');}dirty=true}
+function gainXP(amount){const old=playerRank();state.xp+=amount;if(playerRank()>old){state.hp=Math.min(maxHp(),state.hp+22);if(hostActive())for(const a of mp.members.values())a.hp=Math.min(maxHp(),a.hp+22);toast('Level '+playerRank()+' · stronger attacks and more health!');}dirty=true}
 
 function load(s){
  const src=validSave(s)?s:newState(),legacy=!Number.isSafeInteger(src.seed);
@@ -254,19 +272,19 @@ function load(s){
  player={...at,dir:1,walk:0,moving:false};cam={x:player.x,y:player.y};enemies=makeEnemies();projectiles=[];effects=[];boss=null;attackCooldown=0;attackFlash=0;hurtCooldown=1.5;aimAngle=0;dashTimer=0;stamina=100;poisonTimer=0;poisonTick=0;lastCombatHud='';
  if(state.bossActive)spawnBoss();reveal();updateHud();updateCombatHud()
 }
-function save(){if(!state||mode==='title')return;state.x=player.x;state.y=player.y;try{localStorage.setItem(SAVE,JSON.stringify(state));saved=state;dirty=false}catch{}}
+function save(){if(mp||!state||mode==='title')return;state.x=player.x;state.y=player.y;try{localStorage.setItem(SAVE,JSON.stringify(state));saved=state;dirty=false}catch{}}
 function resize(){ww=innerWidth;hh=innerHeight;dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(ww*dpr);canvas.height=Math.round(hh*dpr);zoom=ww<680?1.20:Math.min(1.85,Math.max(1.25,ww/860));c.imageSmoothingEnabled=false}
 window.addEventListener('resize',resize);resize();
 load(saved||newState());
 $('continue').hidden=!saved;
-function setMode(m){mode=m;keys.clear();attackHeld=false;resetStick();$('hud').hidden=m==='title';$('overlay').hidden=m==='play';$('titlePanel').hidden=m!=='title';$('panel').hidden=m==='title'||m==='play';if(m!=='play')$('near').hidden=true}
+function setMode(m){mode=m;keys.clear();attackHeld=false;resetStick();$('hud').hidden=m==='title'||m==='multiplayer'||m==='lobby'||m==='connecting'||m==='customize'&&returnMode==='title';$('overlay').hidden=m==='play';$('titlePanel').hidden=m!=='title';$('panel').hidden=m==='title'||m==='play';if(m!=='play')$('near').hidden=true}
 function start(s){load(s);setMode('play');save();if(state.win){showVictory()}else if(!state.introSeen){state.introSeen=true;save();showChapterIntro()}else toast(chapter().subtitle+' · Find the lanterns and prepare for the guardian.');}
 $('start').onclick=()=>{if(saved){openPanel('Start a new journey?','A NEW BEGINNING','<p>Your current journey will be replaced only if you confirm.</p><div class="panel-actions"><button class="primary" id="confirmNew">Start new journey <span>→</span></button><button class="secondary" id="cancelNew">Keep current journey</button></div>','title');$('confirmNew').onclick=()=>start(newState());$('cancelNew').onclick=()=>setMode('title');}else start(newState())};
 $('continue').onclick=()=>start(saved);
 
 
 function percent(){return Math.min(100,Math.round(100*landCells.filter(i=>state.fog[i]).length/landCells.length))}
-function reveal(){let changed=false;const fx=player.x/(TILE*FOG),fy=player.y/(TILE*FOG);for(let y=Math.max(0,Math.floor(fy)-2);y<Math.min(FH,Math.floor(fy)+3);y++)for(let x=Math.max(0,Math.floor(fx)-2);x<Math.min(FW,Math.floor(fx)+3);x++){if(Math.hypot(x+.5-fx,y+.5-fy)<1.48&&!state.fog[y*FW+x]){state.fog[y*FW+x]=1;changed=true}}if(changed)dirty=true;return changed}
+function reveal(actor=player){let changed=false;const fx=actor.x/(TILE*FOG),fy=actor.y/(TILE*FOG);for(let y=Math.max(0,Math.floor(fy)-2);y<Math.min(FH,Math.floor(fy)+3);y++)for(let x=Math.max(0,Math.floor(fx)-2);x<Math.min(FW,Math.floor(fx)+3);x++){if(Math.hypot(x+.5-fx,y+.5-fy)<1.48&&!state.fog[y*FW+x]){state.fog[y*FW+x]=1;changed=true}}if(changed)dirty=true;return changed}
 function updateHud(){
  $('region').textContent=regionAt(player.x,player.y);$('counter').textContent=state.lit.length+' / '+relics.length+' lanterns';$('chapterHud').textContent=chapter().subtitle;$('mapIsland').textContent=chapter().name.toUpperCase();$('explored').textContent=percent()+'% explored';$('progress').style.width=percent()+'%';updateCombatHud();
  $('objective').textContent=state.win?'The dawn is restored. Explore freely.':state.bossDefeated?'The next realm awaits.':state.bossActive?'Defeat '+chapter().guardian+'.':state.lit.length===relics.length?'Visit '+sanctuary.name+'.':'Awaken the '+relics.length+' lost lanterns.';
@@ -280,7 +298,7 @@ function resetStick(){joy={x:0,y:0,id:null};$('stick').style.transform='none'}
 function moveStick(e){const r=$('joystick').getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,limit=r.width*.31,l=Math.hypot(dx,dy),f=l>limit?limit/l:1;joy.x=dx*f/limit;joy.y=dy*f/limit;$('stick').style.transform='translate('+dx*f+'px,'+dy*f+'px)'}
 $('joystick').addEventListener('pointerdown',e=>{if(mode!=='play'||joy.id!==null)return;e.preventDefault();joy.id=e.pointerId;$('joystick').setPointerCapture(e.pointerId);moveStick(e)});$('joystick').addEventListener('pointermove',e=>{if(joy.id===e.pointerId)moveStick(e)});for(const ev of ['pointerup','pointercancel','lostpointercapture'])$('joystick').addEventListener(ev,e=>{if(joy.id===e.pointerId)resetStick()});
 const moveKeys=['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'];
-window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(e.target instanceof HTMLButtonElement&&(k===' '||k==='enter'))return;if(moveKeys.includes(k)||['e','m','j','i','q','shift','escape',' '].includes(k)){e.preventDefault()}if(e.repeat&& !moveKeys.includes(k))return;
+window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName)&&k!=='escape')return;if(e.target instanceof HTMLButtonElement&&(k===' '||k==='enter'))return;if(moveKeys.includes(k)||['e','m','j','i','q','shift','escape',' '].includes(k)){e.preventDefault()}if(e.repeat&& !moveKeys.includes(k))return;
  if(mode==='play'){if(moveKeys.includes(k))keys.add(k);else if(k===' '){keys.add(k);attack()}else if(k==='e')interact();else if(k==='q')usePotion();else if(k==='shift')dash();else if(k==='m')showMap();else if(k==='j')showJournal();else if(k==='i')showInventory();else if(k==='escape')pause();}
  else if(k==='escape'&&mode!=='title')closePanel();else if(k==='m'&&mode==='map')closePanel();else if(k==='j'&&mode==='journal')closePanel();else if(k==='i'&&mode==='inventory')closePanel();});
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>{keys.clear();attackHeld=false;resetStick();save()});document.addEventListener('visibilitychange',()=>{if(document.hidden){keys.clear();attackHeld=false;resetStick();save()}});window.addEventListener('pagehide',save);
@@ -290,15 +308,17 @@ $('attack').addEventListener('pointerdown',e=>{if(mode==='play'){e.preventDefaul
  $('dash').onclick=dash;$('potion').onclick=usePotion;$('potionButton').onclick=usePotion;$('weaponsButton').onclick=showInventory;$('interact').onclick=interact;$('mapButton').onclick=showMap;$('journalButton').onclick=showJournal;$('pauseButton').onclick=pause;
 let returnMode='play';
 function openPanel(title,eyebrow,html,from='play',m='dialog'){returnMode=from;setMode(m);$('panelTitle').textContent=title;$('panelEyebrow').textContent=eyebrow;$('panelContent').innerHTML=html;$('close').focus({preventScroll:true});if(from!=='title')save()}
-function closePanel(){setMode(returnMode);document.activeElement?.blur();if(mode==='play')updateNearby()}
+function closePanel(){if(mode==='lobby'||mode==='connecting'){leaveMultiplayer();return}setMode(returnMode);document.activeElement?.blur();if(mode==='play')updateNearby()}
 $('close').onclick=closePanel;
 function showMap(){if(mode!=='play')return;openPanel(chapter().name,'EXPLORER’S MAP','<canvas id="bigMap" class="world-map" width="648" height="492" aria-label="Map of the current island"></canvas><div class="map-legend"><span><b>●</b> You</span><span><b>◆</b> Lantern</span><span>◇ Unlit lantern</span><span>✦ Sanctuary</span><span>■ Shop / fortune table</span><span>◈ Discovered crate</span></div><p class="note">Darkened areas are unexplored. Follow the winding roads to each lantern. World seed: '+(state.seed||'Classic')+'.</p>','play','map');drawMap($('bigMap').getContext('2d'),true)}
 function showJournal(){if(mode!=='play')return;openPanel('The field journal','DISCOVERIES', '<p>'+state.lit.length+' of '+relics.length+' lanterns recovered · '+state.found.length+' of '+caches.length+' hidden keepsakes · '+state.kills+' creatures defeated.</p><p>'+chapter().story+'</p>'+state.history.map(h=>'<div class="journal-entry"><div class="journal-icon">✦</div><div><h3>'+CHAPTERS[h.level-1].name+'</h3><p>'+CHAPTERS[h.level-1].victory+'</p></div></div>').join('')+relics.map(r=>'<div class="journal-entry'+(state.lit.includes(r.id)?'':' locked')+'"><div class="journal-icon">'+(state.lit.includes(r.id)?'✦':'◇')+'</div><div><h3>'+r.name+'</h3><p>'+(state.lit.includes(r.id)?r.story:'Unlit · '+r.region)+'</p></div></div>').join('')+'<h3 style="margin-top:22px">Keepsakes</h3>'+caches.map(r=>'<div class="journal-entry'+(state.found.includes(r.id)?'':' locked')+'"><div class="journal-icon">'+(state.found.includes(r.id)?'✧':'·')+'</div><div><h3>'+(state.found.includes(r.id)?r.name:'Unknown keepsake')+'</h3><p>'+(state.found.includes(r.id)?r.story:'Search away from the roads.')+'</p></div></div>').join(''),'play','journal')}
-function pause(){if(mode!=='play')return;openPanel('Take a moment','JOURNEY PAUSED','<p>Your discoveries and position are saved automatically on this device.</p><div class="panel-actions"><button id="resume" class="primary">Resume journey <span>→</span></button><button id="help" class="secondary">How to play</button><button id="title" class="secondary">Return to title</button></div>','play','pause');$('resume').onclick=closePanel;$('help').onclick=()=>{openPanel('How to play','FIELD GUIDE','<p><b>Move:</b> WASD or arrow keys. On touchscreens, use the joystick.</p><p><b>Interact:</b> Press E or tap Interact near a lantern, merchant, fortune table or keepsake.</p><p><b>Map:</b> Press M or use the Map button. Open the journal with J. Awaken every lantern on the current island, challenge its guardian at the sanctuary, and travel to the next chapter.</p><p><b>Combat:</b> Press Space, click the world, or use Attack. Your weapon targets nearby enemies. Walk over dropped coins to collect them. Buy weapons at the camp shop and equip them in your inventory (I).</p><p><b>Health:</b> Return to camp to recover. If you fall, you wake at camp without losing your gear or coins. Press Q to drink a healing potion, Shift to dash through danger. Gain experience to improve health and damage. Loot chests contain supplies and rare weapons.</p><p><b>Fortune table:</b> Optional coin toss with a 50% chance of doubling your stake. It uses only earned game coins.</p>','play','help')};$('title').onclick=()=>{save();$('continue').hidden=!readSave();setMode('title')}}
+function pause(){if(mode!=='play')return;if(mp){showParty();return}openPanel('Take a moment','JOURNEY PAUSED','<p>Your discoveries and position are saved automatically on this device.</p><div class="panel-actions"><button id="resume" class="primary">Resume journey <span>→</span></button><button id="help" class="secondary">How to play</button><button id="customizePause" class="secondary">Customize character</button><button id="title" class="secondary">Return to title</button></div>','play','pause');$('resume').onclick=closePanel;$('customizePause').onclick=()=>showCustomization('play');$('help').onclick=()=>{openPanel('How to play','FIELD GUIDE','<p><b>Move:</b> WASD or arrow keys. On touchscreens, use the joystick.</p><p><b>Interact:</b> Press E or tap Interact near a lantern, merchant, fortune table or keepsake.</p><p><b>Map:</b> Press M or use the Map button. Open the journal with J. Awaken every lantern on the current island, challenge its guardian at the sanctuary, and travel to the next chapter.</p><p><b>Combat:</b> Press Space, click the world, or use Attack. Your weapon targets nearby enemies. Walk over dropped coins to collect them. Buy weapons at the camp shop and equip them in your inventory (I).</p><p><b>Health:</b> Return to camp to recover. If you fall, you wake at camp without losing your gear or coins. Press Q to drink a healing potion, Shift to dash through danger. Gain experience to improve health and damage. Loot chests contain supplies and rare weapons.</p><p><b>Fortune table:</b> Optional coin toss with a 50% chance of doubling your stake. It uses only earned game coins.</p>','play','help')};$('title').onclick=()=>{save();$('continue').hidden=!readSave();setMode('title')}}
 function updateNearby(){nearby=null;let d=Infinity;for(const p of places){if(p.type==='cache'&&state.found.includes(p.id)||p.type==='crate'&&state.opened.includes(p.id)||p.type==='sanctuary'&&state.bossActive)continue;const dd=dist(player,p);if(dd<d&&dd<(p.type==='cache'?47:59)){d=dd;nearby=p}}$('near').hidden=!nearby||mode!=='play';if(nearby){const p=nearby;$('nearText').textContent=p.type==='crate'?'Open '+p.name:p.type==='cache'?'Inspect keepsake':p.type==='relic'?(state.lit.includes(p.id)?'Read '+p.name:'Light '+p.name):p.type==='sanctuary'?(state.bossDefeated?'Visit the passage':'Visit '+sanctuary.name):p.type==='shop'?'Browse weapons':p.type==='fortune'?'Visit fortune table':'Read camp sign';}}
 function interact(){
  if(mode!=='play')return;updateNearby();const p=nearby;if(!p){toast('Move closer to a lantern, merchant or loot chest.');return}
- if(p.type==='shop'){showShop();return}if(p.type==='fortune'){showFortune();return}if(p.type==='crate'){openCrate(p);return}
+ if(p.type==='shop'){showShop();return}if(p.type==='fortune'){if(mp){toast('The fortune table is available in single player.');return}showFortune();return}
+ if(guestActive()&&p.type!=='camp'){if(p.type==='sanctuary'&&state.bossDefeated){if(state.win)showVictory();else toast('The host will lead the party to the next island.');return}sendAction('interact',p.id||p.type);return}
+ if(p.type==='crate'){openCrate(p);return}
  if(p.type==='relic'){const fresh=!state.lit.includes(p.id);if(fresh){state.lit.push(p.id);state.totalLanterns++;gainXP(25*worldStage);updateHud();save()}
  openPanel(p.name,fresh?'LANTERN AWAKENED':'LANTERN JOURNAL','<div class="lore-symbol" style="color:'+p.color+'">✦</div><p>'+p.story+'</p><p class="note">'+state.lit.length+' / '+relics.length+' lanterns lit'+(state.lit.length===relics.length?' · The guardian is ready.':'')+'</p><div class="panel-actions"><button class="primary" id="next">Continue exploring <span>→</span></button></div>');$('next').onclick=()=>{closePanel();if(fresh)toast('Lantern awakened · '+p.region)};return}
  if(p.type==='cache'){state.found.push(p.id);state.totalKeepsakes++;gainXP(12);save();openPanel(p.name,'KEEPSAKE DISCOVERED','<div class="lore-symbol">✧</div><p>'+p.story+'</p><p class="note">'+state.found.length+' / '+caches.length+' keepsakes found</p><div class="panel-actions"><button class="primary" id="next">Continue exploring <span>→</span></button></div>');$('next').onclick=closePanel;return}
@@ -315,7 +335,7 @@ function drawMap(ctx,big=false){const w=ctx.canvas.width,h=ctx.canvas.height,sx=
  for(const p of [shop,fortune]){const x=p.x*sx,y=p.y*sy;rect(ctx,x-(big?3:2),y-(big?3:2),big?6:4,big?6:4,p.type==='shop'?'#f0c482':'#d7c2ef');if(big){ctx.fillStyle='#f1dcb7';ctx.font='10px Georgia';ctx.textAlign=p.type==='shop'?'right':'left';ctx.fillText(p.type==='shop'?'Shop':'Fortune',x+(p.type==='shop'?-5:5),y+3)}}
  for(const p of crates){const i=Math.floor(p.y/(FOG*TILE))*FW+Math.floor(p.x/(FOG*TILE));if(state.fog[i]&&!state.opened.includes(p.id)){const x=p.x*sx,y=p.y*sy;rect(ctx,x-2,y-2,4,4,p.rarity==='epic'?'#f0a8ee':'#e5bf7c')}}
  if(boss&&boss.hp>0){const x=boss.x*sx,y=boss.y*sy;circle(ctx,x,y,big?5:3,'#ec827b')}
- circle(ctx,player.x*sx,player.y*sy,big?5:3,'#f7d58a');circle(ctx,player.x*sx,player.y*sy,big?2:1,'#fff6d8');}
+ for(const a of remoteActors()){circle(ctx,a.x*sx,a.y*sy,big?5:3,'#8de6da');if(big){ctx.fillStyle='#b8f5e5';ctx.textAlign='center';ctx.font='10px system-ui';ctx.fillText(a.character.name,a.x*sx,a.y*sy-7)}}circle(ctx,player.x*sx,player.y*sy,big?5:3,'#f7d58a');circle(ctx,player.x*sx,player.y*sy,big?2:1,'#fff6d8');}
 function shadow(ctx,x,y,r){ellipse(ctx,x+3,y+3,r,r*.43,'#101f2449')}
 function drawObject(o){
  const x=Math.round(o.x),y=Math.round(o.y),s=o.size||8;
@@ -338,29 +358,39 @@ function drawPlace(p,time){const x=p.x,y=p.y;
  else {const b=Math.sin(time*2+p.x)*3;poly(c,[[0,-77+b],[4,-72+b],[0,-67+b],[-4,-72+b]],'#e2d9a8');glow(0,-73+b,16,'#e5d6a440')}
  c.restore();
 }
-function drawPlayer(time){const x=Math.round(player.x),y=Math.round(player.y),b=player.moving?Math.sin(player.walk*11)*2:Math.sin(time*2)*.5;shadow(c,x,y,12);const facing=player.dir;c.save();c.translate(x,y);c.scale(facing,1);const st=player.moving?Math.sin(player.walk*13)*4:0;rect(c,-6,-3+st,4,7,'#283437');rect(c,2,-3-st,4,7,'#283437');rect(c,-7,2+st,5,2,'#a08158');rect(c,2,2-st,5,2,'#a08158');poly(c,[[-8,-18+b],[6,-19+b],[10,-5+b],[-11,-5+b]],'#304d59');poly(c,[[-7,-18+b],[0,-19+b],[2,-6+b],[-10,-6+b]],'#587b7a');rect(c,-8,-8+b,16,2,'#c6a674');rect(c,-9,-16+b,5,9,'#806748');rect(c,6,-16+b,4,10,'#b2aa87');rect(c,-5,-28+b,11,11,'#ddba91');rect(c,3,-23+b,2,2,'#374c49');poly(c,[[-9,-26+b],[-6,-32+b],[3,-33+b],[9,-27+b],[6,-25+b],[-10,-25+b]],'#b06647');rect(c,-5,-31+b,7,2,'#d3a075');rect(c,8,-11+b,2,3,'#e3c194');rect(c,10,-10+b,5,7,'#d0b672');rect(c,11,-9+b,3,5,'#fff0ad');glow(12,-7+b,25,'#ffe6a43d');
- const weapon=currentWeapon();c.save();c.translate(-8,-10+b);c.rotate(-.27);if(weapon.kind==='bow'){c.strokeStyle=weapon.color;c.lineWidth=2;c.beginPath();c.arc(-3,-4,12,-Math.PI/2,Math.PI/2);c.stroke();line(c,[{x:-3,y:-16},{x:-3,y:8}],'#e8c89c',1)}
- else{rect(c,-2,0,4,10,'#694f36');rect(c,-5,-2,10,3,'#d7b97e');if(weapon.kind==='axe'){rect(c,-2,-19,4,18,'#8e7450');poly(c,[[-1,-21],[10,-20],[14,-12],[4,-9],[-1,-12]],weapon.color)}else{rect(c,-2,-(weapon.kind==='spear'?25:16),4,weapon.kind==='spear'?24:15,weapon.color);poly(c,[[-2,-16],[0,-21],[2,-16]],weapon.color)}}c.restore();c.restore();
- if(hurtCooldown>.28&&Math.floor(time*15)%2===0){ellipse(c,x,y-13,13,16,'#f3a5a438')}}
+function shadeColor(hex,amount){return '#'+[1,3,5].map(i=>Math.round(parseInt(hex.slice(i,i+2),16)*amount).toString(16).padStart(2,'0')).join('')}
+function drawHero(ctx,time,actor,skin,weapon,flash=0){const x=Math.round(actor.x),y=Math.round(actor.y),b=actor.moving?Math.sin(actor.walk*11)*2:Math.sin(time*2)*.5;shadow(ctx,x,y,12);const facing=actor.dir;ctx.save();ctx.translate(x,y);ctx.scale(facing,1);const st=actor.moving?Math.sin(actor.walk*13)*4:0;rect(ctx,-6,-3+st,4,7,'#283437');rect(ctx,2,-3-st,4,7,'#283437');rect(ctx,-7,2+st,5,2,'#a08158');rect(ctx,2,2-st,5,2,'#a08158');poly(ctx,[[-8,-18+b],[6,-19+b],[10,-5+b],[-11,-5+b]],shadeColor(skin.coat,.69));poly(ctx,[[-7,-18+b],[0,-19+b],[2,-6+b],[-10,-6+b]],skin.coat);rect(ctx,-8,-8+b,16,2,skin.trim);rect(ctx,-9,-16+b,5,9,'#806748');rect(ctx,6,-16+b,4,10,'#b2aa87');rect(ctx,-5,-28+b,11,11,skin.skin);rect(ctx,3,-23+b,2,2,'#374c49');poly(ctx,[[-9,-26+b],[-6,-32+b],[3,-33+b],[9,-27+b],[6,-25+b],[-10,-25+b]],skin.hair);if(skin.style==='long'){rect(ctx,-8,-27+b,4,15,skin.hair);rect(ctx,4,-27+b,4,15,skin.hair)}
+ if(skin.style==='hood'){poly(ctx,[[-10,-24+b],[-11,-32+b],[0,-37+b],[10,-30+b],[9,-24+b],[5,-26+b],[3,-31+b],[-4,-31+b],[-7,-24+b]],skin.coat);rect(ctx,-5,-34+b,10,2,skin.trim)}
+ else rect(ctx,-5,-31+b,7,2,skin.trim);rect(ctx,8,-11+b,2,3,skin.skin);rect(ctx,10,-10+b,5,7,'#d0b672');rect(ctx,11,-9+b,3,5,'#fff0ad');const lamp=ctx.createRadialGradient(12,-7+b,0,12,-7+b,25);lamp.addColorStop(0,'#ffe6a43d');lamp.addColorStop(1,'#fff0');ctx.fillStyle=lamp;ctx.fillRect(-13,-32+b,50,50);
+ ctx.save();ctx.translate(-8,-10+b);ctx.rotate(-.27);if(weapon.kind==='bow'){ctx.strokeStyle=weapon.color;ctx.lineWidth=2;ctx.beginPath();ctx.arc(-3,-4,12,-Math.PI/2,Math.PI/2);ctx.stroke();line(ctx,[{x:-3,y:-16},{x:-3,y:8}],'#e8c89c',1)}
+ else{rect(ctx,-2,0,4,10,'#694f36');rect(ctx,-5,-2,10,3,'#d7b97e');if(weapon.kind==='axe'){rect(ctx,-2,-19,4,18,'#8e7450');poly(ctx,[[-1,-21],[10,-20],[14,-12],[4,-9],[-1,-12]],weapon.color)}else{rect(ctx,-2,-(weapon.kind==='spear'?25:16),4,weapon.kind==='spear'?24:15,weapon.color);poly(ctx,[[-2,-16],[0,-21],[2,-16]],weapon.color)}}ctx.restore();ctx.restore();
+ if(flash>.28&&Math.floor(time*15)%2===0){ellipse(ctx,x,y-13,13,16,'#f3a5a438')}}
+function drawPlayer(time,actor=player,local=true){
+ if(guestActive()&&Number.isFinite(actor.visualX))actor={...actor,x:actor.visualX,y:actor.visualY};
+ const profile=local?character:actor.character,w=local?currentWeapon():weapons.find(w=>w.id===actor.equipped)||weapons[0];
+ drawHero(c,time,actor,profile,w,local?hurtCooldown:actor.hurt||0);
+ if(mp&&mp.started){c.font='bold 10px system-ui';c.textAlign='center';c.lineWidth=2;c.strokeStyle='#112323';c.strokeText(profile.name,actor.x,actor.y-42);c.fillStyle=local?'#f6dda0':'#b0f2e7';c.fillText(profile.name,actor.x,actor.y-42);if(!local){rect(c,actor.x-13,actor.y-38,26,3,'#172728');rect(c,actor.x-12,actor.y-37,24*clamp(actor.hp/maxHp(),0,1),1,'#9bdfbc')}}
+}
 function render(time){
  c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=worldStage===3?'#594e62':worldStage===2?'#305570':'#2d5a69';c.fillRect(0,0,ww,hh);c.save();c.translate(ww/2,hh/2);c.scale(zoom,zoom);const cx=Math.round(cam.x),cy=Math.round(cam.y);c.translate(-cx,-cy);c.imageSmoothingEnabled=false;
  const left=cx-ww/zoom/2-90,right=cx+ww/zoom/2+90,top=cy-hh/zoom/2-90,bottom=cy+hh/zoom/2+90;
  c.drawImage(terrain,0,0);
- const stack=objects.filter(o=>o.x>left&&o.x<right&&o.y>top&&o.y<bottom).concat(places.filter(o=>o.x>left&&o.x<right&&o.y>top&&o.y<bottom),enemies.filter(o=>o.hp>0&&o.x>left&&o.x<right&&o.y>top&&o.y<bottom),[{...player,type:'player'}]).sort((a,b)=>a.y-b.y);
+ const stack=objects.filter(o=>o.x>left&&o.x<right&&o.y>top&&o.y<bottom).concat(places.filter(o=>o.x>left&&o.x<right&&o.y>top&&o.y<bottom),enemies.filter(o=>o.hp>0&&o.x>left&&o.x<right&&o.y>top&&o.y<bottom),[{...player,type:'player'},...remoteActors().filter(o=>o.x>left&&o.x<right&&o.y>top&&o.y<bottom).map(o=>({...o,type:'partyPlayer'}))]).sort((a,b)=>a.y-b.y);
  for(const d of state.drops)if(d.x>left&&d.x<right&&d.y>top&&d.y<bottom)drawCoinDrop(d,time);
- for(const o of stack){if(o.type==='player')drawPlayer(time);else if(o.type==='enemy')drawEnemy(o,time);else if(['relic','cache','camp','sanctuary','shop','fortune','crate'].includes(o.type))drawPlace(o,time);else drawObject(o)}
+ for(const o of stack){if(o.type==='player')drawPlayer(time);else if(o.type==='partyPlayer')drawPlayer(time,o,false);else if(o.type==='enemy')drawEnemy(o,time);else if(['relic','cache','camp','sanctuary','shop','fortune','crate'].includes(o.type))drawPlace(o,time);else drawObject(o)}
  drawCombatEffects(time);
  // Living motes drift above the forest paths.
  for(let i=0;i<30;i++){const x=cx+Math.sin(i*12.7+time*.13)*ww/(zoom*1.6),y=cy+Math.cos(i*7.1+time*.16)*hh/(zoom*1.6);if(landAt(x,y)){const a=.18+.28*(.5+.5*Math.sin(time*1.2+i));circle(c,x,y,i%6===0?1.7:1,(worldStage===2?'rgba(181,224,234,':worldStage===3?'rgba(247,181,137,':'rgba(249,231,165,')+a+')')}}
  c.restore();
 }
 function tick(now){let dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;elapsed+=dt;
- if(mode==='play'){
+ if(mode==='play'||hostActive()||guestActive()){
   let dx=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+joy.x,dy=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0)+joy.y;
-  let n=Math.hypot(dx,dy);if(n>1){dx/=n;dy/=n}let speed=145;if(dashTimer>0){dx=Math.cos(dashAngle);dy=Math.sin(dashAngle);n=1;speed=350;dashTimer=Math.max(0,dashTimer-dt)}if(n>.06){let nx=player.x+dx*speed*dt,ny=player.y+dy*speed*dt,oldX=player.x,oldY=player.y;if(isWalkable(nx,player.y))player.x=nx;if(isWalkable(player.x,ny))player.y=ny;player.moving=Math.hypot(player.x-oldX,player.y-oldY)>.01;player.walk+=dt;state.steps+=Math.hypot(player.x-oldX,player.y-oldY);if(Math.abs(dx)>.1)player.dir=dx>0?1:-1;if(attackFlash<=0)aimAngle=Math.atan2(dy,dx);dirty=true;if(reveal())updateHud()}else player.moving=false;
-  updateCombat(dt);
+  if(mode!=='play'){dx=dy=0}let n=Math.hypot(dx,dy);if(n>1){dx/=n;dy/=n}let speed=145;if(!guestActive()&&dashTimer>0){dx=Math.cos(dashAngle);dy=Math.sin(dashAngle);n=1;speed=350;dashTimer=Math.max(0,dashTimer-dt)}if(guestActive()){sendInput(dx,dy,mode==='play'&&(attackHeld||keys.has(' ')),dt)}else if(n>.06){let nx=player.x+dx*speed*dt,ny=player.y+dy*speed*dt,oldX=player.x,oldY=player.y;if(isWalkable(nx,player.y))player.x=nx;if(isWalkable(player.x,ny))player.y=ny;player.moving=Math.hypot(player.x-oldX,player.y-oldY)>.01;player.walk+=dt;state.steps+=Math.hypot(player.x-oldX,player.y-oldY);if(Math.abs(dx)>.1)player.dir=dx>0?1:-1;if(attackFlash<=0)aimAngle=Math.atan2(dy,dx);dirty=true;if(reveal())updateHud()}else player.moving=false;
+  if(hostActive())updateRemotePlayers(dt);if(!guestActive())updateCombat(dt);if(hostActive()){sendSnapshots(dt);refreshPartyWeapons()}if(guestActive())smoothActors(dt);
   const f=1-Math.exp(-dt*8);cam.x+=(player.x-cam.x)*f;cam.y+=(player.y-cam.y)*f;updateNearby();$('region').textContent=regionAt(player.x,player.y);$('mapIsland').textContent=chapter().name.toUpperCase();
   if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('visible')}
+  if(guestActive()&&mode==='map'&&$('bigMap'))drawMap($('bigMap').getContext('2d'),true);
   saveTimer+=dt;if(saveTimer>2){saveTimer=0;if(dirty)save()}
   lastMini+=dt;if(lastMini>=.16){drawMap(mini);lastMini=0}
  }else if(mode==='title'){cam.x=camp.x+Math.sin(elapsed*.13)*85;cam.y=camp.y+Math.cos(elapsed*.1)*30}
@@ -404,7 +434,7 @@ function resetEnemy(e){
 }
 function floatText(x,y,text,color='#ffdf99'){effects.push({kind:'text',x,y,text,color,life:.85,max:.85})}
 function hitEnemy(e,damage,angle){
- if(e.hp<=0||e.kind==='boss'&&dist(player,sanctuary)>340)return;
+ if(e.hp<=0||e.kind==='boss'&&allActors().every(a=>dist(a,sanctuary)>340))return;
  e.hp=Math.max(0,e.hp-damage);e.flash=.20;e.active=true;floatText(e.x,e.y-35,'−'+damage,'#fff0c8');
  if(e.hp===0){
   e.respawn=28;e.windup=0;state.kills++;const amount=e.stats.reward;gainXP(e.stats.xp);
@@ -415,18 +445,18 @@ function hitEnemy(e,damage,angle){
  }
 }
 function damagePlayer(amount){
- if(mode!=='play'||hurtCooldown>0||dashTimer>0||safeAt(player.x,player.y))return;
+ if((mode!=='play'&&!hostActive())||hurtCooldown>0||dashTimer>0||safeAt(player.x,player.y))return;
  state.hp=Math.max(0,state.hp-amount);hurtCooldown=.7;dirty=true;floatText(player.x,player.y-36,'−'+amount,'#ffa69a');
  if(state.hp===0){
   state.deaths++;state.hp=maxHp();state.potions=Math.max(state.potions,1);poisonTimer=0;stamina=100;dashTimer=0;player.x=camp.x;player.y=camp.y+64;player.moving=false;cam.x=player.x;cam.y=player.y;
-  keys.clear();attackHeld=false;resetStick();projectiles.length=0;effects.length=0;
-  for(const e of enemies)if(e.hp>0){resetEnemy(e);if(e.kind==='boss'){e.phase=1;e.pattern=0;e.retreat=true}}
+  keys.clear();attackHeld=false;resetStick();if(!hostActive()){projectiles.length=0;effects.length=0;}
+  for(const e of enemies)if(!hostActive()&&e.hp>0){resetEnemy(e);if(e.kind==='boss'){e.phase=1;e.pattern=0;e.retreat=true}}
   hurtCooldown=1.5;attackCooldown=.3;reveal();updateHud();save();
   toast('You fell in the wilds. Your coins and weapons are safe.');
  }else updateCombatHud();
 }
 function attack(){
- if(mode!=='play'||attackCooldown>0)return;
+ if(mode!=='play')return;if(guestActive()){sendAction('attack');return}if(attackCooldown>0)return;
  const w=currentWeapon(),damage=damageValue(w);let target=null,d=Infinity;
  for(const e of enemies){if(e.hp<=0)continue;const dd=dist(player,e);if(dd<d&&dd<=w.range+(e.kind==='boss'?24:w.kind==='bow'?0:5)){d=dd;target=e}}
  if(target)aimAngle=Math.atan2(target.y-player.y,target.x-player.x);
@@ -438,7 +468,7 @@ function attack(){
  }
  effects.push({kind:w.kind==='spear'?'thrust':'slash',x:player.x,y:player.y-6,angle:aimAngle,range:w.range,color:w.color,life:.24,max:.24});
  for(const e of enemies){
-  if(mode!=='play')break;if(e.hp<=0||dist(player,e)>w.range+(e.kind==='boss'?24:5))continue;
+  if(mode!=='play'&&!hostActive())break;if(e.hp<=0||dist(player,e)>w.range+(e.kind==='boss'?24:5))continue;
   const direction=Math.atan2(e.y-player.y,e.x-player.x),delta=Math.atan2(Math.sin(direction-aimAngle),Math.cos(direction-aimAngle)),arc=w.kind==='axe'?1.48:w.kind==='spear'?.52:1.04;
   if(Math.abs(delta)<=arc)hitEnemy(e,damage,aimAngle);
  }
@@ -448,15 +478,15 @@ function updateCombat(dt){
  const safe=safeAt(player.x,player.y);stamina=Math.min(100,stamina+28*dt);
  if(poisonTimer>0){poisonTimer=Math.max(0,poisonTimer-dt);poisonTick-=dt;if(poisonTick<=0){poisonTick=1;damagePlayer(4)}}
  if(safe){poisonTimer=0;if(state.hp<maxHp()){state.hp=Math.min(maxHp(),state.hp+24*dt);dirty=true}}
- if(attackHeld||keys.has(' '))attack();if(mode!=='play')return;
+ if(mode==='play'&&(attackHeld||keys.has(' ')))attack();if(mode!=='play'&&!hostActive())return;
  for(const e of enemies){
   const k=e.stats;
   if(e.kind==='boss'){if(e.hp>0)updateBoss(e,dt);continue}
-  if(e.hp<=0){e.respawn-=dt;if(e.respawn<=0&&Math.hypot(player.x-e.homeX,player.y-e.homeY)>200)resetEnemy(e);continue}
+  if(e.hp<=0){e.respawn-=dt;if(e.respawn<=0&&allActors().every(a=>Math.hypot(a.x-e.homeX,a.y-e.homeY)>200))resetEnemy(e);continue}
   e.flash=Math.max(0,e.flash-dt);e.cooldown=Math.max(0,e.cooldown-dt);e.move=Math.max(0,e.move-dt);
-  const pd=dist(player,e),hd=Math.hypot(e.x-e.homeX,e.y-e.homeY);
+  const target=nearestActor(e),pd=dist(target,e),hd=Math.hypot(e.x-e.homeX,e.y-e.homeY);
   if(pd>600&&hd<3){e.active=false;e.windup=0;continue}
-  if(safe||hd>315||pd>k.aggro+100){e.active=false;e.windup=0;if(hd>5)moveEnemy(e,e.homeX-e.x,e.homeY-e.y,k.speed*.85*dt);continue}
+  if(safeAt(target.x,target.y)||hd>315||pd>k.aggro+100){e.active=false;e.windup=0;if(hd>5)moveEnemy(e,e.homeX-e.x,e.homeY-e.y,k.speed*.85*dt);continue}
   if(pd<k.aggro)e.active=true;
   if(!e.active){if(hd>7)moveEnemy(e,e.homeX-e.x,e.homeY-e.y,k.speed*.7*dt);continue}
   if(e.windup>0){
@@ -464,29 +494,29 @@ function updateCombat(dt){
    if(e.windup<=0){
     e.windup=0;e.cooldown=k.recovery;
     if(k.ranged&&pd<k.range+70){
-     const a=Math.atan2(player.y-e.y,player.x-e.x);for(const off of (k.spread?[-.23,0,.23]:[0]))fireOrb(e,a+off,k.damage,k.color,k.poison?true:false,175);
-    }else if(!k.ranged&&pd<k.range+10){effects.push({kind:'strike',x:e.x,y:e.y,range:k.range,life:.25,max:.25,color:k.color});damagePlayer(k.damage)}
+     const a=Math.atan2(target.y-e.y,target.x-e.x);for(const off of (k.spread?[-.23,0,.23]:[0]))fireOrb(e,a+off,k.damage,k.color,k.poison?true:false,175);
+    }else if(!k.ranged&&pd<k.range+10){effects.push({kind:'strike',x:e.x,y:e.y,range:k.range,life:.25,max:.25,color:k.color});damageActor(target,k.damage)}
    }
    continue;
   }
-  if(k.ranged&&pd<72){moveEnemy(e,e.x-player.x,e.y-player.y,k.speed*.8*dt);continue}
-  if(pd<=k.range){if(e.cooldown<=0){e.windup=k.windup;e.dir=player.x>=e.x?1:-1}}
-  else moveEnemy(e,player.x-e.x,player.y-e.y,k.speed*dt);
+  if(k.ranged&&pd<72){moveEnemy(e,e.x-target.x,e.y-target.y,k.speed*.8*dt);continue}
+  if(pd<=k.range){if(e.cooldown<=0){e.windup=k.windup;e.dir=target.x>=e.x?1:-1}}
+  else moveEnemy(e,target.x-e.x,target.y-e.y,k.speed*dt);
  }
  // Advance projectiles in small steps and detect crossings rather than tunnelling.
  for(const p of projectiles){
-  if(mode!=='play')break;if(p.life<=0)continue;const old={x:p.x,y:p.y};p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
+  if(mode!=='play'&&!hostActive())break;if(p.life<=0)continue;const old={x:p.x,y:p.y};p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
   if(!landAt(p.x,p.y)){p.life=0;continue}
   if(p.kind==='orb'){
    if(safeAt(p.x,p.y)){p.life=0;continue}
-   if(lineDistance(player.x,player.y,old,p)<12){if(p.poison&&hurtCooldown<=0&&dashTimer<=0){poisonTimer=4;poisonTick=1}damagePlayer(p.damage);p.life=0}
+   for(const a of allActors())if(lineDistance(a.x,a.y,old,p)<12){if(p.poison)poisonActor(a);damageActor(a,p.damage);p.life=0;break}
   }else{
-   for(const e of enemies){if(mode!=='play')break;if(e.hp>0&&!p.pierced.has(e)&&lineDistance(e.x,e.y,old,p)<(e.kind==='boss'?29:15)){p.pierced.add(e);hitEnemy(e,p.damage,Math.atan2(p.vy,p.vx));if(p.pierced.size>=2){p.life=0;break}}}
+   for(const e of enemies){if(mode!=='play'&&!hostActive())break;if(e.hp>0&&!p.pierced.has(e)&&lineDistance(e.x,e.y,old,p)<(e.kind==='boss'?29:15)){p.pierced.add(e);hitEnemy(e,p.damage,Math.atan2(p.vy,p.vx));if(p.pierced.size>=2){p.life=0;break}}}
   }
  }
  projectiles=projectiles.filter(p=>p.life>0);
  let collected=0;
- state.drops=state.drops.filter(d=>{if(dist(player,d)<29){collected+=d.amount;floatText(d.x,d.y-12,'+'+d.amount+' coins','#f3d387');return false}return true});
+ state.drops=state.drops.filter(d=>{if(allActors().some(a=>dist(a,d)<29)){collected+=d.amount;floatText(d.x,d.y-12,'+'+d.amount+' coins','#f3d387');return false}return true});
  if(collected){state.coins+=collected;updateCombatHud();save()}
  for(const fx of effects){fx.life-=dt;if(fx.kind==='text')fx.y-=24*dt}
  effects=effects.filter(fx=>fx.life>0);updateCombatHud();
@@ -498,7 +528,7 @@ function weaponRow(w,shopMode){
  return '<div class="weapon-row"><div class="weapon-glyph" style="color:'+w.color+'">'+w.icon+'</div><div class="weapon-detail"><h3>'+w.name+'</h3><p>'+w.desc+'</p><div class="weapon-stats"><span>'+damageValue(w)+' DMG</span><span>'+w.range+' RANGE</span><span>'+w.cooldown.toFixed(2)+'s</span></div></div><button class="weapon-action'+(owned?' owned':'')+'" id="weapon-'+w.id+'"'+(disabled?' disabled':'')+'>'+label+'</button></div>';
 }
 function buyOrEquip(id){
- const w=weapons.find(a=>a.id===id);if(!w)return false;
+ if(guestActive()){sendAction('equip',id);return false}const w=weapons.find(a=>a.id===id);if(!w)return false;
  if(!state.owned.includes(id)){
   if(mode!=='shop'||w.loot||worldStage<(w.stage||1)||state.coins<w.cost)return false;
   state.coins-=w.cost;state.owned.push(id);
@@ -508,7 +538,7 @@ function buyOrEquip(id){
 function renderWeapons(shopMode){
  const list=shopMode?weapons:weapons.filter(w=>state.owned.includes(w.id));
  $('panelContent').innerHTML=moneyBanner()+ '<p class="note">'+(shopMode?'Defeat creatures and collect their dropped coins. Purchased weapons are yours permanently.':'Choose any of your owned weapons. More weapons are available at the camp shop.')+'</p>'+ (shopMode?'<div class="supply-row"><div><h3>Healing potion</h3><p>Restore 55% of max health · '+state.potions+' owned</p></div><button class="weapon-action" id="buyPotion"'+(state.coins<12||state.potions>=99?' disabled':'')+'>◈ 12</button></div>':'')+list.map(w=>weaponRow(w,shopMode)).join('');
- if(shopMode)$('buyPotion').onclick=()=>{if(state.coins>=12&&state.potions<99){state.coins-=12;state.potions++;save();updateCombatHud();renderWeapons(true)}};
+ if(shopMode)$('buyPotion').onclick=()=>{if(guestActive()){sendAction('buyPotion');return}if(state.coins>=12&&state.potions<99){state.coins-=12;state.potions++;save();updateCombatHud();renderWeapons(true)}};
  for(const w of list)$('weapon-'+w.id).onclick=()=>{if(buyOrEquip(w.id))renderWeapons(shopMode)};
 }
 function showShop(){
@@ -606,13 +636,13 @@ function enemyStats(kind,at){
  return {...base,level,hp:Math.round(base.hp*scale),damage:Math.round(base.damage*(1+(worldStage-1)*.28+tier*.10)),speed:base.speed*(1+(worldStage-1)*.06),reward:Math.round(base.reward*(1+(worldStage-1)*.58+tier*.15)),xp:Math.round(base.reward*1.7*scale)};
 }
 function dash(){
- if(mode!=='play'||stamina<35||dashTimer>0)return false;
+ if(guestActive()){if(mode==='play')sendAction('dash');return false}if(mode!=='play'||stamina<35||dashTimer>0)return false;
  const dx=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+joy.x,dy=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0)+joy.y;
  dashAngle=Math.hypot(dx,dy)>.1?Math.atan2(dy,dx):aimAngle;stamina-=35;dashTimer=.24;
  effects.push({kind:'burst',x:player.x,y:player.y-8,life:.25,max:.25,color:'#cce3ea'});updateCombatHud();return true
 }
 function usePotion(){
- if(mode!=='play'||state.potions<=0)return false;
+ if(guestActive()){if(mode==='play')sendAction('potion');return false}if(mode!=='play'||state.potions<=0)return false;
  if(state.hp>=maxHp()&&poisonTimer<=0){toast('Your health is already full.');return false}
  state.potions--;const healed=Math.min(maxHp()-state.hp,Math.ceil(maxHp()*.55));state.hp+=healed;poisonTimer=0;poisonTick=0;
  floatText(player.x,player.y-34,'+'+Math.ceil(healed)+' HP','#ace9b5');updateCombatHud();save();toast('Healing potion used.');return true
@@ -648,8 +678,8 @@ function activateBoss(){
  updateHud();save();toast(chapter().guardian+' has awakened!');return true
 }
 function updateBoss(e,dt){
- if(mode!=='play'||!state.bossActive)return;
- const phase=bossPhase(e),pd=dist(player,e),arenaDistance=dist(player,sanctuary);
+ if((mode!=='play'&&!hostActive())||!state.bossActive)return;
+ const target=nearestActor(e),phase=bossPhase(e),pd=dist(target,e),arenaDistance=Math.min(...allActors().map(a=>dist(a,sanctuary)));
  e.flash=Math.max(0,e.flash-dt);e.cooldown=Math.max(0,e.cooldown-dt);e.move=Math.max(0,e.move-dt);
  if(arenaDistance>340){
   if(!e.retreat){e.retreat=true;e.hp=e.maxHp;e.x=e.homeX;e.y=e.homeY;e.windup=0;e.cooldown=1.1;projectiles=projectiles.filter(p=>p.source!=='boss')}
@@ -661,7 +691,7 @@ function updateBoss(e,dt){
   if(e.windup<=0){
    e.windup=0;e.cooldown=phase===1?1.35:phase===2?1.08:.88;
    if(e.attackType==='slam'){
-    const r=phase===3?116:99;effects.push({kind:'strike',x:e.x,y:e.y,range:r,life:.38,max:.38,color:e.stats.color});if(dist(player,e)<r)damagePlayer(e.stats.damage);
+    const r=phase===3?116:99;effects.push({kind:'strike',x:e.x,y:e.y,range:r,life:.38,max:.38,color:e.stats.color});for(const a of allActors())if(dist(a,e)<r)damageActor(a,e.stats.damage);
    }else if(e.attackType==='nova'){
     const count=phase===1?8:phase===2?10:12,rotation=e.pattern*.32;
     for(let i=0;i<count;i++)fireOrb(e,rotation+i*Math.PI*2/count,Math.round(e.stats.damage*.65),e.stats.color,false,145+phase*12);
@@ -671,14 +701,14 @@ function updateBoss(e,dt){
    }
   }return
  }
- if(pd>130&&dist(e,sanctuary)<210)moveEnemy(e,player.x-e.x,player.y-e.y,(48+phase*12+worldStage*6)*dt);
+ if(pd>130&&dist(e,sanctuary)<210)moveEnemy(e,target.x-e.x,target.y-e.y,(48+phase*12+worldStage*6)*dt);
  if(e.cooldown<=0&&pd<320){
-  e.pattern++;e.attackType=pd<102&&e.pattern%2===1?'slam':e.pattern%3===0?'nova':'volley';e.targetX=player.x;e.targetY=player.y;e.windup=e.attackType==='slam'?.85:.78;e.dir=player.x>=e.x?1:-1;
+  e.pattern++;e.attackType=pd<102&&e.pattern%2===1?'slam':e.pattern%3===0?'nova':'volley';e.targetX=target.x;e.targetY=target.y;e.windup=e.attackType==='slam'?.85:.78;e.dir=target.x>=e.x?1:-1;
  }
 }
 function completeBoss(){
  if(state.bossDefeated)return;
- state.bossDefeated=true;state.bossActive=false;projectiles=projectiles.filter(p=>p.source!=='boss');state.hp=maxHp();state.potions=Math.min(99,state.potions+2);
+ state.bossDefeated=true;state.bossActive=false;if(hostActive())for(const a of mp.members.values()){a.hp=maxHp();a.poison=0}projectiles=projectiles.filter(p=>p.source!=='boss');state.hp=maxHp();state.potions=Math.min(99,state.potions+2);
  if(!state.history.some(h=>h.level===worldStage))state.history.push({level:worldStage,lit:[...state.lit],found:[...state.found],crates:state.opened.length,explored:percent()});
  if(worldStage===CHAPTERS.length)state.win=true;updateHud();save();if(state.win)showVictory();else showPassage();
 }
@@ -688,16 +718,16 @@ function showPassage(){
  $('travel').onclick=nextChapter;$('stay').onclick=closePanel;
 }
 function nextChapter(){
- if(!state.bossDefeated||worldStage>=CHAPTERS.length)return false;
+ if(guestActive()){toast('The host leads the party to the next island.');return false}if(!state.bossDefeated||worldStage>=CHAPTERS.length)return false;
  const next={...state,level:worldStage+1,x:camp.x,y:camp.y+64,lit:[],found:[],opened:[],fog:Array(FW*FH).fill(0),win:false,bossActive:false,bossDefeated:false,drops:[],coins:state.coins+state.drops.reduce((sum,d)=>sum+d.amount,0),hp:maxHp(),potions:Math.min(99,state.potions+2)};
- load(next);setMode('play');save();showChapterIntro();return true
+ load(next);if(hostActive())resetPartyForWorld();setMode('play');save();showChapterIntro();return true
 }
 function showChapterIntro(){
  openPanel(chapter().name,chapter().subtitle,'<div class="lore-symbol">✦</div><p>'+chapter().story+'</p><p>Recover the '+relics.length+' lanterns, explore the island, and face '+chapter().guardian+'.</p><div class="panel-actions"><button class="primary" id="beginChapter">Begin chapter <span>→</span></button></div>');$('beginChapter').onclick=closePanel;
 }
 function showVictory(){
  if(!state.win)return;
- openPanel('The last dawn','VICTORY · THE LANTERN WILDS','<div class="victory-crest">✦</div><p class="victory-text">'+chapter().victory+'</p><div class="victory-stats"><div><b>'+state.history.length+'/3</b><span>CHAPTERS</span></div><div><b>'+state.totalLanterns+'/14</b><span>LANTERNS</span></div><div><b>'+state.totalCrates+'</b><span>LOOT CHESTS</span></div><div><b>'+state.kills+'</b><span>ENEMIES SLAIN</span></div><div><b>'+state.owned.length+'</b><span>WEAPONS</span></div><div><b>'+playerRank()+'</b><span>PLAYER LEVEL</span></div></div><p class="note">Your adventure is complete. You can continue exploring this island or start a new randomized world from the title screen.</p><div class="panel-actions"><button class="primary" id="finish">Keep exploring <span>→</span></button><button class="secondary" id="victoryTitle">Return to title</button></div>','play','victory');$('finish').onclick=closePanel;$('victoryTitle').onclick=()=>{save();$('continue').hidden=false;setMode('title')};
+ openPanel('The last dawn','VICTORY · THE LANTERN WILDS','<div class="victory-crest">✦</div><p class="victory-text">'+chapter().victory+'</p><div class="victory-stats"><div><b>'+state.history.length+'/3</b><span>CHAPTERS</span></div><div><b>'+state.totalLanterns+'/14</b><span>LANTERNS</span></div><div><b>'+state.totalCrates+'</b><span>LOOT CHESTS</span></div><div><b>'+state.kills+'</b><span>ENEMIES SLAIN</span></div><div><b>'+state.owned.length+'</b><span>WEAPONS</span></div><div><b>'+playerRank()+'</b><span>PLAYER LEVEL</span></div></div><p class="note">Your adventure is complete. You can continue exploring this island or start a new randomized world from the title screen.</p><div class="panel-actions"><button class="primary" id="finish">Keep exploring <span>→</span></button><button class="secondary" id="victoryTitle">Return to title</button></div>','play','victory');$('finish').onclick=closePanel;$('victoryTitle').onclick=()=>{if(mp){leaveMultiplayer();return}save();$('continue').hidden=false;setMode('title')};
 }
 function drawAdvancedEnemy(e,time){
  const x=e.x,y=e.y,k=e.stats,b=Math.sin(time*8+e.seed*5)*2,col=e.flash>0?'#fff0c8':k.color;
@@ -728,6 +758,197 @@ function drawBoss(e,time){
  if(e.windup>0){const r=e.attackType==='slam'?(phase===3?116:99):48;c.strokeStyle='#f18f7e';c.lineWidth=2;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke();if(e.attackType==='slam')ellipse(c,x,y,r,r,'#e3775926');else if(e.attackType==='volley')line(c,[e,{x:e.targetX,y:e.targetY}],'#e7ac7d85',2);else{for(let i=0;i<8;i++){const a=i*Math.PI/4;line(c,[{x,y},{x:x+Math.cos(a)*68,y:y+Math.sin(a)*68}],'#e7ac7d85',1)}}}
  drawEnemyLabel(e,x,y-110,68);
 }
+
+// Character creation and co-operative play. The host owns the authoritative world.
+function showCustomization(from='title'){
+ let draft={...character};
+ openPanel('Your wayfarer','CHARACTER CREATION','<div class="character-editor"><div class="character-preview"><canvas id="heroPreview" width="100" height="120" aria-label="Character preview"></canvas></div><div class="character-fields"><label>Character name<input id="characterName" maxlength="20" autocomplete="off"></label>'+Object.entries(APPEARANCE).map(([key,options])=>'<label>'+({skin:'Skin tone',coat:'Coat color',hair:'Hair color',style:'Hair / hood',trim:'Trim color'}[key])+'<select id="character-'+key+'">'+options.map(([label,value])=>'<option value="'+value+'">'+label+'</option>').join('')+'</select></label>').join('')+'</div></div><div class="panel-actions"><button class="primary" id="saveCharacter">Save character <span>→</span></button><button class="secondary" id="cancelCharacter">Cancel</button></div>',from,'customize');
+ $('characterName').value=draft.name;
+ const preview=$('heroPreview').getContext('2d');
+ function redraw(){draft=cleanCharacter({...draft,name:$('characterName').value});preview.clearRect(0,0,100,120);preview.save();preview.scale(2.35,2.35);drawHero(preview,0,{x:21,y:44,dir:1,walk:0,moving:false},draft,weapons[0]);preview.restore()}
+ $('characterName').oninput=redraw;
+ for(const key of Object.keys(APPEARANCE)){$('character-'+key).value=draft[key];$('character-'+key).onchange=()=>{draft[key]=$('character-'+key).value;redraw()}}
+ $('saveCharacter').onclick=()=>{character=cleanCharacter({...draft,name:$('characterName').value});try{localStorage.setItem(CHARACTER_SAVE,JSON.stringify(character))}catch{}if(guestActive())sendAction('appearance',character);closePanel();if(hostActive())sendSnapshots(1)};
+ $('cancelCharacter').onclick=closePanel;redraw();
+}
+$('customize').onclick=()=>showCustomization();
+$('multiplayer').onclick=()=>showMultiplayer();
+$('partyButton').onclick=()=>{if(mode==='play')showParty()};
+
+function showMultiplayer(prefill='',message=''){
+ openPanel('Adventure together','MULTIPLAYER','<p>Explore the same randomized world with up to 4 players. The host keeps the session open; each player controls their own wayfarer.</p><div class="panel-actions"><button id="createLobby" class="primary">Create lobby <span>→</span></button></div><div class="lobby-fields"><label for="lobbyCode">Invite code<input id="lobbyCode" maxlength="14" placeholder="Enter lobby code" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button id="joinLobby" class="secondary">Join lobby <span>→</span></button></div><div class="connection-status" id="connectionStatus" role="status"></div><p class="note">Peer-to-peer sessions are separate from single-player saves. A shared party wallet, weapons, loot and XP make progress cooperative; health and equipped weapons are individual.</p>','title','multiplayer');
+ $('lobbyCode').value=prefill;$('connectionStatus').textContent=message;
+ $('createLobby').onclick=()=>connectLobby(true,'');
+ function join(){const code=window.LanternNet?.normalize($('lobbyCode').value);if(!window.LanternNet?.valid(code)){$('connectionStatus').textContent='Enter the 10-character lobby code.';return}connectLobby(false,code)}
+ $('joinLobby').onclick=join;$('lobbyCode').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();join()}};
+}
+function connectLobby(host,room){
+ if(mp)return;
+ if(!window.LanternNet){showMultiplayer(room,'Multiplayer could not load. Refresh the page and try again.');return}
+ const session={host,room,net:null,started:false,members:new Map(),remote:[],roster:[],self:host?'host':'',ready:false,status:'Connecting…',sendTimer:0,inputTimer:0,lastSeq:-1,seq:0,lastSnapshot:Date.now(),welcomeTimer:null};
+ mp=session;
+ openPanel(host?'Creating lobby':'Joining lobby','CONNECTING','<p id="connectionStatus" role="status">Connecting to the peer-to-peer signaling service…</p><div class="panel-actions"><button class="secondary" id="cancelConnect">Cancel</button></div>','title','connecting');
+ $('cancelConnect').onclick=()=>leaveMultiplayer();
+ const current=()=>mp===session;
+ const hooks={
+  ready:()=>{if(!current())return;session.ready=true;session.room=session.net.room;showLobby()},
+  connected:id=>{if(!current())return;if(!host){session.hostId=id;session.net.send(id,{type:'hello',character});session.welcomeTimer=setTimeout(()=>{if(current()&&!session.self)leaveMultiplayer('The host did not accept the connection. Please try again.')},14000)}},
+  disconnected:id=>{if(!current())return;session.members.delete(id);updateRoster();if(session.started)onlineNotice('A party member left the journey.')},
+  error:message=>{if(current())leaveMultiplayer(message)},
+  warning:message=>{if(current()){session.status=message;if(mode==='lobby'||mode==='connecting')$('connectionStatus').textContent=message;else toast(message)}},
+  message:(id,message)=>{if(current())handleMessage(id,message)}
+ };
+ session.net=host?window.LanternNet.create(hooks):window.LanternNet.join(room,hooks);
+ session.room=session.net.room;
+}
+function leaveMultiplayer(message=''){
+ const previous=mp;if(previous){if(previous.host)previous.net?.broadcast({type:'closed'});clearTimeout(previous.welcomeTimer);previous.net?.close();mp=null}
+ $('partyHud').hidden=true;
+ // Restore the original single-player world. Co-op cannot overwrite a solo save.
+ saved=readSave();load(saved||newState());$('continue').hidden=!saved;setMode('title');
+ if(message)showMultiplayer(previous?.room||'',message);
+}
+function roster(){return mp.host?[{id:'host',character,host:true},...[...mp.members.values()].map(a=>({id:a.id,character:a.character,host:false}))]:mp.roster}
+function partyRows(){return roster().map(a=>'<div class="party-member"><span class="swatch" style="background:'+a.character.coat+'"></span><b>'+escapeHtml(a.character.name)+'</b><small>'+(a.host?'HOST':a.id===mp.self?'YOU':'PLAYER')+'</small></div>').join('')}
+function updatePartyHud(){if(!mp||!mp.started){$('partyHud').hidden=true;return}$('partyHud').hidden=false;$('partyStatus').textContent=roster().length+'/4 · '+(mp.host?'HOST':'CO-OP')}
+function updateRoster(){if(!mp)return;if(mp.host)mp.net?.broadcast({type:'roster',players:roster()});if(mode==='lobby'){$('partyList').innerHTML=partyRows();$('lobbyCount').textContent=roster().length+' / 4 players'}else if(mode==='party'&&$('partyList'))$('partyList').innerHTML=partyRows();updatePartyHud()}
+function showLobby(){
+ if(!mp)return;
+ openPanel('Expedition lobby','MULTIPLAYER','<div class="room-code"><strong>'+escapeHtml(mp.room)+'</strong><button id="copyRoom">Copy code</button></div><p class="connection-status" id="connectionStatus" role="status">'+(mp.host?'Share this code with your friends.':'Connected. Waiting for the host to start.')+'</p><div class="eyebrow" id="lobbyCount"></div><div class="party-list" id="partyList"></div><div class="panel-actions">'+(mp.host?'<button class="primary" id="launchParty">Start adventure <span>→</span></button>':'')+'<button class="secondary" id="leaveLobby">Leave lobby</button></div>','title','lobby');
+ $('copyRoom').onclick=async()=>{try{await navigator.clipboard.writeText(mp.room);$('connectionStatus').textContent='Invite code copied.'}catch{$('connectionStatus').textContent='Copy the displayed code and send it to your friends.'}};
+ $('leaveLobby').onclick=()=>leaveMultiplayer();
+ if(mp.host)$('launchParty').onclick=()=>{mp.started=true;start(newState());resetPartyForWorld();updatePartyHud();sendSnapshots(1)};
+ updateRoster();
+}
+function showParty(){
+ if(!mp)return;
+ openPanel('Your expedition','CO-OP · '+mp.room,'<p>The world continues while this menu is open. '+(mp.host?'Keep this tab open to host the expedition.':'The host controls island progression.')+'</p><div class="party-list" id="partyList">'+partyRows()+'</div><div class="room-code"><strong>'+escapeHtml(mp.room)+'</strong><button id="copyRoom">Copy code</button></div><p class="note">Friends can join this active expedition with the invite code.</p><div class="panel-actions"><button class="primary" id="resumeParty">Resume adventure <span>→</span></button><button class="secondary" id="customizeParty">Customize character</button><button class="secondary" id="leaveParty">'+(mp.host?'End expedition':'Leave expedition')+'</button></div>','play','party');
+ $('resumeParty').onclick=closePanel;$('customizeParty').onclick=()=>showCustomization('play');
+ $('leaveParty').onclick=()=>{openPanel(mp.host?'End this expedition?':'Leave this expedition?','MULTIPLAYER','<p>'+(mp.host?'Everyone will be disconnected.':'You will disconnect from the party.')+' Your single-player save will remain untouched. This co-op world is not saved.</p><div class="panel-actions"><button class="primary" id="confirmLeave">Leave expedition</button><button class="secondary" id="keepParty">Keep playing</button></div>','play','party');$('confirmLeave').onclick=()=>leaveMultiplayer();$('keepParty').onclick=showParty};
+ $('copyRoom').onclick=async()=>{try{await navigator.clipboard.writeText(mp.room);$('copyRoom').textContent='Copied!'}catch{}};
+}
+function partySpawn(index){const points=[[24,64],[-24,64],[0,88],[30,88],[-30,88]];for(let i=0;i<points.length;i++){const [x,y]=points[(index+i)%points.length];if(isWalkable(camp.x+x,camp.y+y))return {x:camp.x+x,y:camp.y+y}}return {x:camp.x,y:camp.y+64}}
+function createActor(id,appearance){
+ return {id,character:cleanCharacter(appearance),...partySpawn(mp?.members.size||0),dir:1,walk:0,moving:false,hp:maxHp(),equipped:'blade',stamina:100,hurt:0,poison:0,poisonTick:0,cd:0,dash:0,dashAngle:0,aim:0,input:{x:0,y:0,attack:false},lastInput:Date.now(),lastCommand:0,msgCount:0,msgWindow:Date.now()};
+}
+function resetPartyForWorld(){
+ let i=0;for(const a of mp.members.values()){Object.assign(a,{...partySpawn(i++),hp:maxHp(),stamina:100,hurt:1.5,poison:0,dash:0,cd:0,moving:false,input:{x:0,y:0,attack:false}})}
+}
+function nearbyActor(a,p,r=68){return p&&dist(a,p)<=r}
+function actorWeapon(a){return weapons.find(w=>w.id===a.equipped)||weapons[0]}
+function damageActor(a,amount){
+ if(a===player){damagePlayer(amount);return}
+ if(a.hurt>0||a.dash>0||safeAt(a.x,a.y))return;
+ a.hp=Math.max(0,a.hp-amount);a.hurt=.7;floatText(a.x,a.y-36,'−'+amount,'#ffa69a');
+ if(a.hp===0){state.deaths++;Object.assign(a,{hp:maxHp(),x:camp.x,y:camp.y+64,stamina:100,poison:0,dash:0,hurt:1.5,cd:.3,moving:false});a.input={x:0,y:0,attack:false};mp?.net?.send(a.id,{type:'notice',message:'You fell in the wilds. Your party gear and coins are safe.'})}
+}
+function poisonActor(a){if(a===player){if(hurtCooldown<=0&&dashTimer<=0){poisonTimer=4;poisonTick=1}}else if(a.hurt<=0&&a.dash<=0){a.poison=4;a.poisonTick=1}}
+function remoteAttack(a){
+ if(a.cd>0)return;
+ const w=actorWeapon(a),damage=damageValue(w);let nearest=null,d=Infinity;
+ for(const e of enemies){if(e.hp<=0)continue;const dd=dist(a,e);if(dd<d&&dd<=w.range+(e.kind==='boss'?24:w.kind==='bow'?0:5)){nearest=e;d=dd}}
+ if(nearest)a.aim=Math.atan2(nearest.y-a.y,nearest.x-a.x);
+ a.dir=Math.cos(a.aim)>=0?1:-1;a.cd=w.cooldown;
+ if(w.kind==='bow'){projectiles.push({x:a.x+Math.cos(a.aim)*13,y:a.y+Math.sin(a.aim)*13,vx:Math.cos(a.aim)*440,vy:Math.sin(a.aim)*440,life:w.range/440,kind:'arrow',damage,color:w.color,pierced:new Set()});return}
+ effects.push({kind:w.kind==='spear'?'thrust':'slash',x:a.x,y:a.y-6,angle:a.aim,range:w.range,color:w.color,life:.24,max:.24});
+ for(const e of enemies){if(e.hp<=0||dist(a,e)>w.range+(e.kind==='boss'?24:5))continue;const direction=Math.atan2(e.y-a.y,e.x-a.x),delta=Math.atan2(Math.sin(direction-a.aim),Math.cos(direction-a.aim)),arc=w.kind==='axe'?1.48:w.kind==='spear'?.52:1.04;if(Math.abs(delta)<=arc)hitEnemy(e,damage,a.aim)}
+}
+function updateRemotePlayers(dt){
+ let changed=false;
+ for(const a of mp.members.values()){
+  a.cd=Math.max(0,a.cd-dt);a.hurt=Math.max(0,a.hurt-dt);a.stamina=Math.min(100,a.stamina+28*dt);
+  if(a.poison>0){a.poison=Math.max(0,a.poison-dt);a.poisonTick-=dt;if(a.poisonTick<=0){a.poisonTick=1;damageActor(a,4)}}
+  if(safeAt(a.x,a.y)){a.poison=0;a.hp=Math.min(maxHp(),a.hp+24*dt)}
+  if(Date.now()-a.lastInput>700)a.input={x:0,y:0,attack:false};
+  let dx=a.input.x,dy=a.input.y,speed=145,n=Math.hypot(dx,dy);
+  if(a.dash>0){dx=Math.cos(a.dashAngle);dy=Math.sin(a.dashAngle);n=1;speed=350;a.dash=Math.max(0,a.dash-dt)}
+  a.moving=false;
+  if(n>.06){const ox=a.x,oy=a.y,nx=a.x+dx*speed*dt,ny=a.y+dy*speed*dt;if(isWalkable(nx,a.y))a.x=nx;if(isWalkable(a.x,ny))a.y=ny;a.moving=dist(a,{x:ox,y:oy})>.01;a.walk+=dt;state.steps+=dist(a,{x:ox,y:oy});if(Math.abs(dx)>.1)a.dir=dx>0?1:-1;a.aim=Math.atan2(dy,dx);if(reveal(a))changed=true}
+  if(a.input.attack)remoteAttack(a);
+ }
+ if(changed)updateHud()
+}
+function sendAction(action,value){if(guestActive()&&mp.hostId)mp.net.send(mp.hostId,{type:'action',action,value})}
+function sendInput(x,y,attack,dt){if(!guestActive())return;mp.inputTimer+=dt;if(mp.inputTimer>=.066){mp.inputTimer=0;const len=Math.hypot(x,y);if(len>1){x/=len;y/=len}mp.net.send(mp.hostId,{type:'input',x,y,attack:!!attack})}if(Date.now()-mp.lastSnapshot>20000)leaveMultiplayer('The host is not responding. Keep the host tab active and rejoin.')}
+function remoteAction(a,m){
+ if(m.action==='attack'){remoteAttack(a);return}
+ if(m.action==='dash'){if(a.stamina>=35&&a.dash<=0){a.dashAngle=Math.hypot(a.input.x,a.input.y)>.1?Math.atan2(a.input.y,a.input.x):a.aim;a.stamina-=35;a.dash=.24;effects.push({kind:'burst',x:a.x,y:a.y-8,life:.25,max:.25,color:'#cce3ea'})}return}
+ // Rate-limit discrete actions; the host checks all costs, range, and ownership.
+ const now=Date.now();if(now-a.lastCommand<160&&m.action!=='appearance')return;a.lastCommand=now;
+ if(m.action==='appearance'){a.character=cleanCharacter(m.value);updateRoster();return}
+ if(m.action==='potion'){if(state.potions>0&&(a.hp<maxHp()||a.poison>0)){state.potions--;a.hp=Math.min(maxHp(),a.hp+Math.ceil(maxHp()*.55));a.poison=0;a.poisonTick=0}return}
+ if(m.action==='equip'){
+  const w=weapons.find(w=>w.id===m.value);if(!w)return;
+  if(!state.owned.includes(w.id)){if(!nearbyActor(a,shop)||w.loot||worldStage<(w.stage||1)||state.coins<w.cost)return;state.coins-=w.cost;state.owned.push(w.id)}a.equipped=w.id;return
+ }
+ if(m.action==='buyPotion'){if(nearbyActor(a,shop)&&state.coins>=12&&state.potions<99){state.coins-=12;state.potions++}return}
+ if(m.action!=='interact')return;
+ const p=places.find(p=>(p.id||p.type)===m.value);if(!nearbyActor(a,p))return;
+ if(p.type==='relic'&&!state.lit.includes(p.id)){state.lit.push(p.id);state.totalLanterns++;gainXP(25*worldStage);onlineNotice(a.character.name+' awakened '+p.name+'.')}
+ else if(p.type==='cache'&&!state.found.includes(p.id)){state.found.push(p.id);state.totalKeepsakes++;gainXP(12);onlineNotice(a.character.name+' discovered '+p.name+'.')}
+ else if(p.type==='crate'&&!state.opened.includes(p.id)){state.opened.push(p.id);state.totalCrates++;state.coins+=p.coins;state.potions=Math.min(99,state.potions+p.potions);gainXP(18*worldStage);if(p.weapon&&!state.owned.includes(p.weapon))state.owned.push(p.weapon);onlineNotice(a.character.name+' opened '+p.name+' · party loot collected.')}
+ else if(p.type==='sanctuary'&&!state.bossActive&&!state.bossDefeated&&state.lit.length===relics.length){activateBoss();a.hp=Math.min(maxHp(),a.hp+Math.ceil(maxHp()*.3));onlineNotice(chapter().guardian+' has awakened!')}
+ updateHud();updateCombatHud()
+}
+const roundNet=n=>Math.round(n*10)/10;
+function actorPacket(a,local=false){return {id:local?'host':a.id,character:local?character:a.character,x:roundNet(a.x),y:roundNet(a.y),dir:a.dir,walk:roundNet(a.walk),moving:a.moving,hp:roundNet(local?state.hp:a.hp),equipped:local?state.equipped:a.equipped,stamina:roundNet(local?stamina:a.stamina),hurt:roundNet(local?hurtCooldown:a.hurt),poison:roundNet(local?poisonTimer:a.poison)}}
+function snapshot(){
+ // Compact enemy tuples use deterministic spawn order; the clients never simulate world authority.
+ return {type:'snapshot',seq:++mp.seq,world:{...state,x:player.x,y:player.y},actors:[actorPacket(player,true),...[...mp.members.values()].map(a=>actorPacket(a))],
+ enemies:enemies.map(e=>[roundNet(e.x),roundNet(e.y),roundNet(e.hp),roundNet(e.windup),roundNet(e.flash),e.dir,e.active?1:0,roundNet(e.move),e.phase||0,e.pattern||0,e.attackType||'',roundNet(e.targetX||0),roundNet(e.targetY||0)]),
+ shots:projectiles.map(({pierced,...p})=>p),fx:effects.slice(-35)}
+}
+function sendSnapshots(dt){if(!hostActive())return;mp.sendTimer+=dt;if(mp.sendTimer>=.067){mp.sendTimer=0;mp.net.broadcast(snapshot())}}
+function applySnapshot(m){
+ if(!mp||mp.host||!Number.isSafeInteger(m.seq)||m.seq<=mp.lastSeq||!validSave(m.world)||!Array.isArray(m.actors)||!Array.isArray(m.enemies))return;
+ const mine=m.actors.find(a=>a.id===mp.self);if(!mine||!Number.isFinite(mine.x)||!Number.isFinite(mine.y))return;
+ const wasStarted=mp.started,changed=!wasStarted||worldSeed!==m.world.seed||worldStage!==m.world.level,oldWin=wasStarted&&state.win,oldBoss=wasStarted&&state.bossDefeated,oldUi=wasStarted?[state.coins,state.potions,state.equipped,state.owned.length].join('/'):'',oldObjective=wasStarted?[state.lit.length,state.found.length,state.opened.length,state.bossActive,state.bossDefeated,state.win,percent()].join('/'):'';
+ mp.started=true;mp.lastSeq=m.seq;mp.lastSnapshot=Date.now();
+ if(changed){load({...m.world,x:mine.x,y:mine.y,hp:mine.hp,equipped:mine.equipped});setMode('play')}
+ // Game data comes from the chosen host. Personal appearance is local and separately persisted.
+ Object.assign(state,m.world,{x:mine.x,y:mine.y,hp:mine.hp,equipped:mine.equipped});
+ if(changed||!Number.isFinite(player.visualX)||dist(player,mine)>160){player.visualX=mine.x;player.visualY=mine.y}Object.assign(player,{x:mine.x,y:mine.y,dir:mine.dir,walk:mine.walk,moving:mine.moving});stamina=mine.stamina;hurtCooldown=mine.hurt;poisonTimer=mine.poison;
+ const previous=mp.remote;mp.remote=m.actors.filter(a=>a.id!==mp.self).map(a=>{const before=previous.find(p=>p.id===a.id);return {...a,character:cleanCharacter(a.character),visualX:!changed&&before&&dist(a,before)<160?before.visualX:a.x,visualY:!changed&&before&&dist(a,before)<160?before.visualY:a.y}});
+ if(m.enemies.length>enemies.length&&!boss)spawnBoss();
+ m.enemies.forEach((v,i)=>{const e=enemies[i];if(!e||!Array.isArray(v))return;[e.x,e.y,e.hp,e.windup,e.flash,e.dir,e.active,e.move,e.phase,e.pattern,e.attackType,e.targetX,e.targetY]=v;e.active=!!e.active});
+ projectiles=Array.isArray(m.shots)?m.shots:[];effects=Array.isArray(m.fx)?m.fx:[];
+ const newObjective=[state.lit.length,state.found.length,state.opened.length,state.bossActive,state.bossDefeated,state.win,percent()].join('/');
+ if(changed||oldObjective!==newObjective)updateHud();else updateCombatHud();
+ const newUi=[state.coins,state.potions,state.equipped,state.owned.length].join('/');
+ if(oldUi!==newUi&&(mode==='shop'||mode==='inventory'))renderWeapons(mode==='shop');
+ updatePartyHud();
+ if(state.win&&!oldWin)showVictory();
+ else if(changed)showChapterIntro();
+ else if(!oldBoss&&state.bossDefeated)toast('Guardian defeated! The host can lead the party to the next island.');
+}
+function smoothActors(dt){const f=1-Math.exp(-dt*20);for(const a of [player,...mp.remote]){if(!Number.isFinite(a.visualX)){a.visualX=a.x;a.visualY=a.y}a.visualX+=(a.x-a.visualX)*f;a.visualY+=(a.y-a.visualY)*f}}
+function refreshPartyWeapons(){if(mode!=='shop'&&mode!=='inventory'){mp.shopKey='';return}const key=[mode,state.coins,state.potions,state.equipped,state.owned.length].join('/');if(mp.shopKey!==key){mp.shopKey=key;renderWeapons(mode==='shop')}}
+function handleMessage(id,m){
+ if(!mp)return;
+ if(mp.host){
+  if(m.type==='hello'&&!mp.members.has(id)){
+   if(mp.members.size>=3){const net=mp.net;net.send(id,{type:'reject',reason:'This lobby is full (4 players).'});setTimeout(()=>net.drop(id),300);return}
+   const a=createActor(id,m.character);mp.members.set(id,a);
+   mp.net.send(id,{type:'welcome',you:id,players:roster()});updateRoster();
+   if(mp.started){mp.net.send(id,snapshot());onlineNotice(a.character.name+' joined the expedition.')}
+   return
+  }
+  const a=mp.members.get(id);if(!a||!mp.started)return;
+  const now=Date.now();if(now-a.msgWindow>=1000){a.msgWindow=now;a.msgCount=0}if(++a.msgCount>90)return;
+  if(m.type==='input'&&Number.isFinite(m.x)&&Number.isFinite(m.y)){const n=Math.max(1,Math.hypot(m.x,m.y));a.input={x:clamp(m.x/n,-1,1),y:clamp(m.y/n,-1,1),attack:m.attack===true};a.lastInput=now}
+  else if(m.type==='action')remoteAction(a,m);
+ }else{
+  if(id!==mp.hostId)return;
+  if(m.type==='reject'){leaveMultiplayer(typeof m.reason==='string'?m.reason.slice(0,150):'The lobby is unavailable.');return}
+  if(m.type==='closed'){leaveMultiplayer('The host ended the expedition.');return}
+  if(m.type==='welcome'&&typeof m.you==='string'){mp.self=m.you;clearTimeout(mp.welcomeTimer);mp.roster=(m.players||[]).slice(0,4).map(a=>({id:a.id,host:!!a.host,character:cleanCharacter(a.character)}));mp.ready=true;showLobby();return}
+  if(!mp.self)return;
+  if(m.type==='roster'&&Array.isArray(m.players)){mp.roster=m.players.slice(0,4).map(a=>({id:a.id,host:!!a.host,character:cleanCharacter(a.character)}));updateRoster()}
+  else if(m.type==='snapshot')applySnapshot(m);
+  else if(m.type==='notice'&&typeof m.message==='string')toast(m.message.slice(0,150));
+ }
+}
+window.addEventListener('pagehide',()=>{if(mp){if(mp.host)mp.net?.broadcast({type:'closed'});mp.net?.close()}});
 
 setMode('title');requestAnimationFrame(tick);
 })();

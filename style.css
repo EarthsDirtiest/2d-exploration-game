@@ -24,3 +24,26 @@
 @media(max-width:680px){.rank-line{margin-bottom:5px;font-size:9px}.rank-line b{font-size:10px}.stamina-track{margin-top:-3px;margin-bottom:6px;height:3px}.potion-hud{margin-top:6px;padding:4px 6px;font-size:10px}.potion-hud b{font-size:12px}.combat-hud{top:204px}.boss-hud{top:365px;left:50%;width:calc(100% - 24px);padding:8px 10px}.boss-heading{font-size:10px}#toast{top:42%;max-width:90%}.victory-stats{gap:7px}.victory-stats b{font-size:23px}.victory-stats span{font-size:8px}#near{bottom:193px}}
 @media(max-height:500px) and (orientation:landscape){.combat-hud{bottom:12px;right:155px;width:170px;padding:7px}.boss-hud{top:10px;max-width:45vw}.rank-line{margin-bottom:4px}.potion-hud{margin-top:5px;padding:4px 5px}#dash,#potion{width:44px;height:44px;right:88px;bottom:15px}#potion{bottom:67px}#dash span,#potion span{font-size:18px}#toast{top:18%}}
 @media(max-width:680px) and (orientation:portrait){.boss-hud{top:auto;bottom:185px;left:50%;width:calc(100% - 24px)}#bossHud:not([hidden])~#near{bottom:247px}#hint{display:none}}
+
+/* Party and character creation */
+#titlePanel .secondary{margin-top:8px}
+.party-hud{position:absolute;top:17px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:#102625df;border:1px solid #aebd8f55;padding:5px 9px;border-radius:4px;color:#e4e9c9;font:12px system-ui;pointer-events:auto}
+.party-hud button{border:0;background:#334b43;color:#f4dfaa;padding:5px 8px;border-radius:3px;white-space:nowrap}
+.party-hud span{white-space:nowrap}
+.character-editor{display:grid;grid-template-columns: minmax(110px, .75fr) 1.4fr;gap:18px;align-items:start}
+.character-preview{background:radial-gradient(ellipse at 50% 65%,#4a6856,#192f34 80%);border:1px solid #c2cba640;border-radius:6px;min-height:180px;display:grid;place-items:center;padding:12px}
+.character-preview canvas{width:100%;max-width:180px;height:auto;image-rendering:pixelated}
+.character-fields{display:grid;gap:12px}
+.character-fields label,.lobby-fields label{display:grid;gap:4px;color:#dddfc5;font:12px system-ui;letter-spacing:.03em}
+.character-fields input,.character-fields select,.lobby-fields input{width:100%;min-width:0;background:#162a2c;border:1px solid #9ea98a60;color:#f8ecd0;padding:10px;border-radius:4px;font:14px system-ui}
+.lobby-fields{display:grid;gap:13px;margin:14px 0}
+.room-code{display:flex;align-items:center;justify-content:space-between;background:#192f32;border:1px solid #e8c68466;border-radius:4px;padding:12px 14px;gap:8px}
+.room-code strong{font:700 clamp(17px,5vw,25px) system-ui;letter-spacing:.15em;color:#f6db9d}
+.room-code button{border:1px solid #dcc38c66;background:#354d45;padding:8px 10px;border-radius:3px}
+.party-list{display:grid;gap:6px;margin:14px 0}
+.party-member{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #b8c5a52d;background:#243b38;border-radius:4px;font:14px system-ui}
+.party-member .swatch{width:16px;height:16px;border:1px solid #f3e7b5;border-radius:3px}
+.party-member b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.party-member small{color:#c6cba8;font-size:10px;letter-spacing:.06em}
+.connection-status{color:#dfcf9e;font:13px/1.5 system-ui;min-height:20px;margin-top:8px}
+@media(max-width:650px){.party-hud{top:auto;bottom:115px;left:50%;font-size:10px;max-width:90%;padding:4px}.character-editor{grid-template-columns:104px 1fr;gap:10px}.character-preview{min-height:130px;padding:4px}.character-fields{gap:8px}.character-fields input,.character-fields select,.lobby-fields input{padding:8px}.title-panel{max-height:calc(100dvh - 24px);overflow-y:auto}}

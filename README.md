@@ -27,3 +27,13 @@ New journeys generate a random seed; maps, roads, chests, lanterns and encounter
 Run `node tests/game.test.cjs` from the repository. Add `--stress` for 60 more generated-world reachability checks. The tests use a minimal DOM/Canvas mock and cover the actual game state, collision, economy, combat, all three guardians, victory and legacy-save migration; real browser rendering is tested separately.
 
 Original world, art, and game code generated with Canvas and vanilla JavaScript.
+
+## Co-op multiplayer (v4)
+
+- On the title screen, choose **Customize character**, set a name and appearance, and save it. Appearance is stored locally and applies to single-player and online.
+- Choose **Multiplayer → Create lobby**. Share the ten-character code; up to three friends can join from the same game page via **Join lobby**. The host can start the adventure at any time, and friends may join an active expedition.
+- The host simulates the generated world, enemy AI, projectiles, guardians, loot, and chapter progress. Guests send movement and action inputs. Each wayfarer has individual health, stamina, equipped weapon, appearance, and name. The party shares unlocked weapons, coins, potions, XP, discoveries, and campaign progress. The fortune table remains single-player only to avoid wagering the whole party's funds.
+- The host leads chapter travel. Keep the host tab open and active; ending the expedition or losing the host disconnects the other players. Co-op sessions are temporary and do not overwrite local single-player saves.
+- PeerJS 1.5.5 is loaded on demand, using its public signaling service and encrypted WebRTC data channels. No paid backend or account is required. Internet connectivity is required, and restrictive NAT/firewall configurations or signaling-service outages may prevent connections. No dedicated TURN relay or host migration is configured.
+
+Tests: `node tests/game.test.cjs` and `node tests/multiplayer.test.cjs`. The latter simulates separate game clients and transport messages, including host validation and synchronized progression.
