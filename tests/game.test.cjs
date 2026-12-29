@@ -12,11 +12,12 @@ const document={getElementById:get,createElement:n=>n==='canvas'?make(100,100):n
 const myMath=Object.create(Math);
 const env={document,window,innerWidth:1280,innerHeight:800,devicePixelRatio:1,localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},performance:{now:()=>0},requestAnimationFrame:fn=>raf=fn,HTMLButtonElement:Button,console,Math:myMath,JSON};
 vm.createContext(env);
-let src=fs.readFileSync(path.join(__dirname,'..','game.js'),'utf8').replace("setMode('title');requestAnimationFrame(tick);","setMode('title');globalThis.test={start,newState,interact,showMap,showJournal,pause,closePanel,save,readSave,isWalkable,getPlaces:()=>places,getRelics:()=>relics,getCaches:()=>caches,getCrates:()=>crates,camp,shop,fortune,sanctuary,landAt,getPlayer:()=>player,getState:()=>state,tick,render,keys,getMode:()=>mode,getEnemies:()=>enemies,enemyKinds,weapons,makeEnemies,attack,updateCombat,damagePlayer,currentWeapon,buyOrEquip,showInventory,showShop,showFortune,gamble,hitEnemy,resetEnemy,getProjectiles:()=>projectiles,setCd:()=>{attackCooldown=0;hurtCooldown=0;dashTimer=0},setAim:(a)=>{aimAngle=a},configureWorld,enemyStats,openCrate,activateBoss,spawnBoss,getBoss:()=>boss,bossPhase,completeBoss,nextChapter,playerRank,maxHp,gainXP,enemyXP,enemyLevel,skillPoints,changeBuild,showProgression,discoverRune,addPotions,damageValue,attackTime,bonus,MAX_POTIONS,ENEMY_CAPS,SKILL_BRANCHES,RUNES,dash,usePotion,updateBoss,drawMap,getStamina:()=>stamina,CHAPTERS};requestAnimationFrame(tick);");
+let src=fs.readFileSync(path.join(__dirname,'..','game.js'),'utf8').replace("setMode('title');requestAnimationFrame(tick);","setMode('title');globalThis.test={start,newState,interact,showMap,showJournal,pause,closePanel,save,readSave,isWalkable,getPlaces:()=>places,getRelics:()=>relics,getCaches:()=>caches,getCrates:()=>crates,camp,shop,fortune,sanctuary,landAt,getPlayer:()=>player,getState:()=>state,tick,render,keys,getMode:()=>mode,getEnemies:()=>enemies,enemyKinds,weapons,makeEnemies,attack,updateCombat,damagePlayer,currentWeapon,buyOrEquip,showInventory,showShop,showFortune,gamble,hitEnemy,resetEnemy,getProjectiles:()=>projectiles,setCd:()=>{attackCooldown=0;hurtCooldown=0;dashTimer=0},setAim:(a)=>{aimAngle=a},configureWorld,enemyStats,openCrate,activateBoss,spawnBoss,getBoss:()=>boss,bossPhase,remainingObjective,arenaSites,cleanseSeal,completeBoss,nextChapter,playerRank,maxHp,gainXP,enemyXP,enemyLevel,skillPoints,changeBuild,showProgression,discoverRune,addPotions,damageValue,attackTime,bonus,MAX_POTIONS,ENEMY_CAPS,SKILL_BRANCHES,RUNES,dash,usePotion,updateBoss,drawMap,getStamina:()=>stamina,CHAPTERS};requestAnimationFrame(tick);");
 vm.runInContext(src,env);const t=env.test;
 function start(seed,level=1){const fresh=t.newState();fresh.seed=seed;fresh.level=level;fresh.introSeen=true;t.start(fresh);assert.equal(t.getMode(),'play')}
 function reachable(){const p=t.getPlayer();const step=12,cols=216,rows=164,seen=new Uint8Array(cols*rows),q=[];let sx=Math.round(p.x/step),sy=Math.round(p.y/step);q.push(sy*cols+sx);seen[q[0]]=1;for(let i=0;i<q.length;i++){let k=q[i],x=k%cols,y=Math.floor(k/cols);for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){let a=x+dx,b=y+dy;if(a<0||b<0||a>=cols||b>=rows)continue;let z=b*cols+a;if(!seen[z]&&t.isWalkable(a*step,b*step)){seen[z]=1;q.push(z)}}}
- for(const place of [...t.getPlaces(),...t.getEnemies()]){let ok=false;for(let yy=Math.round(place.y/step)-3;yy<=Math.round(place.y/step)+3;yy++)for(let xx=Math.round(place.x/step)-3;xx<=Math.round(place.x/step)+3;xx++)if(seen[yy*cols+xx]&&Math.hypot(xx*step-place.x,yy*step-place.y)<42)ok=true;assert(ok,'unreachable '+(place.name||place.kind)+' level '+t.getState().level+' seed '+t.getState().seed);}
+ const arena=t.arenaSites(6);assert.equal(arena.length,6,'six connected arena summons');for(const site of arena)assert(t.isWalkable(site.x,site.y));
+ for(const place of [...t.getPlaces(),...t.getEnemies(),...arena]){let ok=false;for(let yy=Math.round(place.y/step)-3;yy<=Math.round(place.y/step)+3;yy++)for(let xx=Math.round(place.x/step)-3;xx<=Math.round(place.x/step)+3;xx++)if(seen[yy*cols+xx]&&Math.hypot(xx*step-place.x,yy*step-place.y)<42)ok=true;assert(ok,'unreachable '+(place.name||place.kind)+' level '+t.getState().level+' seed '+t.getState().seed);}
  assert.equal(t.getCrates().length,8);assert.equal(t.getRelics().length,t.getState().level===1?6:4);assert.equal(new Set(t.getEnemies().map(e=>e.kind)).size,6);
  console.log('Seed',t.getState().seed,'chapter',t.getState().level,'reachable locations',t.getPlaces().length,'enemies',t.getEnemies().length);return q.length
 }
@@ -29,8 +30,8 @@ start(556677);p=t.getPlayer();s=t.getState();const py=p.y;t.keys.add('w');for(le
 t.showMap();assert.equal(t.getMode(),'map');t.closePanel();t.showJournal();assert.equal(t.getMode(),'journal');t.closePanel();t.pause();assert.equal(t.getMode(),'pause');t.closePanel();
 let e=t.getEnemies().find(e=>e.kind==='moss');p.x=e.x;p.y=e.y+24;let balance=s.coins;while(e.hp>0){t.setCd();let hp=e.hp;t.attack();assert(e.hp<hp,'basic attack');}p.x=e.x;p.y=e.y;t.updateCombat(.016);assert.equal(s.coins,balance+e.stats.reward);
 // Fortune, shop, potion & loot.
-p.x=t.shop.x;p.y=t.shop.y+20;t.interact();assert.equal(t.getMode(),'shop');s.coins=500;assert(t.buyOrEquip('iron'));assert.equal(s.coins,360);assert(!t.buyOrEquip('sunblade'));get('buyPotion').onclick();assert.equal(s.coins,315);t.closePanel();
-p.x=t.fortune.x;p.y=t.fortune.y+20;t.interact();assert.equal(t.getMode(),'fortune');myMath.random=()=>.1;assert(t.gamble(25));assert.equal(s.coins,340);myMath.random=()=>.9;assert(t.gamble(25));assert.equal(s.coins,315);assert.equal(t.gamble(-5),false);t.closePanel();
+p.x=t.shop.x;p.y=t.shop.y+20;t.interact();assert.equal(t.getMode(),'shop');s.coins=500;assert(t.buyOrEquip('iron'));assert.equal(s.coins,150);assert(!t.buyOrEquip('sunblade'));get('buyPotion').onclick();assert.equal(s.coins,75);t.closePanel();
+p.x=t.fortune.x;p.y=t.fortune.y+20;t.interact();assert.equal(t.getMode(),'fortune');myMath.random=()=>.1;assert(t.gamble(25));assert.equal(s.coins,100);myMath.random=()=>.9;assert(t.gamble(25));assert.equal(s.coins,75);assert.equal(t.gamble(-5),false);t.closePanel();
 for(let level=1;level<=3;level++){
  s=t.getState();p=t.getPlayer();assert.equal(s.level,level);
  // Each of the 8 chests can be opened exactly once; guaranteed rare item equips.
@@ -48,11 +49,47 @@ for(let level=1;level<=3;level++){
  if(level===1){const coins=s.coins;s.hp=3;t.setCd();t.damagePlayer(100);assert.equal(s.hp,t.maxHp());assert.equal(s.coins,coins);assert.equal(p.x,t.camp.x);assert.equal(b.hp,b.maxHp);}
  // Real attack method deals damage; choose melee for deterministic simulation.
  t.showInventory();assert(t.buyOrEquip('iron'));t.closePanel();p.x=b.x;p.y=b.y+35;t.setCd();
- let swings=0;while(b.hp>0){t.setCd();let hp=b.hp;t.attack();assert(b.hp<hp,'Boss damaged by weapon');if(++swings>60)throw Error('too many swings')}
+ const rewardStart=s.coins,xpStart=s.xp,killsStart=s.kills;let swings=0,waves=0;
+ // Distinct phase gates and true invulnerability; kill then reset the first encounter to verify cleanup.
+ while(!s.bossDefeated){
+  if(!b.shield){
+   p.x=b.x;p.y=b.y+35;t.setCd();let hp=b.hp;t.attack();assert(b.hp<hp||b.shield,'boss damaged by weapon');
+   if(++swings>350)throw Error('too many swings');
+  }else{
+   waves++;const shield=b.shield,hp=b.hp,phase=b.phase;assert(!t.hitEnemy(b,99999,0));assert.equal(b.hp,hp);assert.equal(s.coins,rewardStart);assert.equal(s.xp,xpStart);
+   assert(get('bossHP').textContent.includes('INVINCIBLE'));
+   if(shield==='wards'){
+    const wards=t.getEnemies().filter(e=>e.ward&&e.hp>0);assert.equal(wards.length,b.life+1);
+    assert(wards.every(e=>t.isWalkable(e.x,e.y)&&e.stats.level<=5));t.render(2);
+    // One kill cannot break the shield and produces no repeatable currency or XP.
+    let first=wards[0];p.x=first.x;p.y=first.y+18;t.hitEnemy(first,9999,0);assert.equal(b.shield,'wards');assert.equal(t.remainingObjective(b),wards.length-1);assert.equal(s.coins,rewardStart);assert.equal(s.xp,xpStart);
+    // Retreat mid-wave and confirm all lives/summons reset. Only do this on the first attempt.
+    if(waves===1){p.x=t.camp.x;p.y=t.camp.y;t.updateBoss(b,.05);assert.equal(b.life,1);assert.equal(b.hp,b.maxHp);assert(!b.shield);assert(!t.getEnemies().some(e=>e.ward));p.x=b.x;p.y=b.y+35;continue}
+    for(const ward of wards.slice(1)){p.x=ward.x;p.y=ward.y+18;let tries=0;while(ward.hp>0){t.setCd();t.attack();if(++tries>30)throw Error('ward failed to die')}}
+    assert(!b.shield);assert.equal(b.hp,b.maxHp);assert(!t.getEnemies().some(e=>e.ward));
+   }else if(shield==='seals'){
+    assert.equal(b.seals.length,3);assert.equal(t.remainingObjective(b),3);p.x=t.camp.x;p.y=t.camp.y;assert(!t.cleanseSeal(p,b.seals[0].id));
+    const seals=[...b.seals];for(const seal of seals){p.x=seal.x;p.y=seal.y;t.interact();assert(seal.done)}
+    assert(!b.shield);assert.equal(b.life,2);assert.equal(b.hp,b.maxHp);assert(!t.cleanseSeal(p,seals[0].id));
+   }else{
+    assert.equal(shield,'storm');assert.equal(hp,Math.ceil(b.maxHp*(4-phase)/3));const time=b.stormTime;
+    p.x=t.sanctuary.x+205;p.y=t.sanctuary.y;t.updateBoss(b,.1);assert.equal(b.stormTime,time,'cannot wait out the storm outside the ring');
+    p.x=t.sanctuary.x;p.y=t.sanctuary.y+70;s.hp=t.maxHp();b.cooldown=0;t.updateBoss(b,.05);assert(b.zones.length);assert.equal(b.attackType,'meteor');t.render(2);
+    // A telegraphed impact hurts a stationary player; subsequently evade each zone.
+    t.setCd();const hpBefore=s.hp;for(let i=0;i<20&&b.windup>0;i++)t.updateBoss(b,.05);assert(s.hp<hpBefore);
+    for(let i=0;i<400&&b.shield;i++){
+     if(b.windup>0&&b.zones.length){const spots=t.arenaSites(6);const safe=spots.find(q=>b.zones.every(z=>Math.hypot(q.x-z.x,q.y-z.y)>z.r+5));if(safe){p.x=safe.x;p.y=safe.y}}
+     t.updateBoss(b,.05)
+    }
+    assert(!b.shield);assert.equal(b.hp,hp);assert.equal(b.phase,phase);
+   }
+  }
+ }
+ assert.equal(waves,level===1?3:level===2?1:2);assert.equal(s.coins,rewardStart+b.stats.reward);assert.equal(s.xp,xpStart+b.stats.xp);assert.equal(s.kills,killsStart+1);
  assert(s.bossDefeated);assert.equal(s.history.length,level);assert.equal(s.coins>=0,true);
  if(level<3){assert.equal(t.getMode(),'dialog');assert(t.nextChapter());assert.equal(t.getState().level,level+1);assert.equal(t.getState().opened.length,0);assert.equal(t.getState().lit.length,0);t.closePanel();}
  else{assert(s.win);assert.equal(t.getMode(),'victory');assert.equal(get('panelTitle').textContent,'The last dawn');assert.equal(s.totalLanterns,14);assert.equal(s.totalCrates,24);t.closePanel();}
- console.log('PASS chapter',level,'boss, all chests, progression.');
+ console.log('PASS chapter',level,'unique multi-stage boss, all chests, progression.');
 }
 t.save();const saved=t.readSave();assert.equal(saved.level,3);assert(saved.win);assert.equal(saved.totalCrates,24);assert.equal(saved.totalLanterns,14);assert.equal(saved.history.length,3);t.start(saved);assert(t.getState().win);assert.equal(t.getMode(),'victory');assert.equal(t.getState().owned.length,saved.owned.length);
 const old=t.newState();for(const k of ['seed','level','xp','potions','opened','bossActive','bossDefeated','history','totalCrates','totalLanterns','totalKeepsakes','deaths'])delete old[k];old.lit=['salt'];old.coins=37;old.owned=['blade','bow'];old.equipped='bow';old.introSeen=true;t.start(old);assert.equal(t.getState().seed,0);assert.equal(t.getState().lit.length,1);assert.equal(t.getState().coins,37);assert(t.getState().owned.includes('bow'));assert.equal(t.currentWeapon().id,'bow');

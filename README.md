@@ -20,9 +20,20 @@ An original 2D exploration and combat adventure across three procedurally genera
 ## Campaign
 The Isle of Veil, Drowned Vale, and Crown of Ash form a three-chapter journey. Awaken 14 lanterns across the islands, fight the Hollow Warden, Tidebound Oracle and Ashen King, and restore the last dawn. Each chapter contains eight randomly placed supply and treasure chests, six hidden keepsakes, and its own lore. Six enemy species spawn at the party/player level or one level below, with island caps of 5, 15, and 30. Respawns and distant unengaged enemies re-scale; enemies already fighting keep their level. Guardians are fixed at their island caps. Low-level enemies grant less XP; above an island cap, repeated enemy XP falls to 1–4% (minimum 1 XP). Character levels cap at 30. Earn XP to improve base health and damage; find and purchase twelve weapons.
 
-Defeat monsters and collect their coins. Shop weapons cost 140–4,200 coins, and potions cost 45 coins. Each player can carry at most five healing potions; excess chest or boss supplies are not added. Rest in camp to heal, or find potions and special weapons in chests. The optional fortune table uses earned fictional coins only (no real-money purchases or prizes). Guardians reset after death or retreat, and their attack phases change with health.
+Defeat monsters and collect their coins. Shop weapons cost 350–11,000 coins, and potions cost 75 coins. Each player can carry at most five healing potions; excess chest or boss supplies are not added. Rest in camp to heal, or find potions and special weapons in chests. The optional fortune table uses earned fictional coins only (no real-money purchases or prizes). Bosses have distinct attack patterns and gated encounters. Completed bosses award coins and XP once; their summoned enemies and phase objectives do not provide repeatable rewards.
 
 New journeys generate a random seed; maps, roads, chests, lanterns and encounters are deterministic for the seed and chapter. Prior saves retain their classic first island, existing gear and discoveries. Current world, chapter, loot, currency, player XP, and progress all save locally; no external libraries, services or accounts are needed to play.
+
+## Boss encounters
+Each guardian has a unique original appearance, attack pattern, and phase objective. Health scales by 40% for every additional party member present at the beginning of the attempt; the health scale is fixed for that attempt. Leaving the encounter as a whole party or dying in solo resets its lives and objectives. Active encounters restart from the beginning when an unfinished solo game is loaded.
+
+| Guardian | Solo health | Mechanics |
+| --- | ---: | --- |
+| Hollow Warden | 3 × 480 (1,440 total) | Each of the first two depleted bars raises an invincible barrier. Defeat two, then three Oathguards (more in larger parties) to break it. Melee slams and faster attacks escalate each life. |
+| Tidebound Oracle | 2 × 1,150 (2,300 total) | Ranged fan volleys, radial rings and close-range undertow pulses. Between lives, approach and interact with three tidal seals to cleanse them and break its shield. |
+| Ashen King | 3,900 | One continuous health pool. At two-thirds and one-third HP, the King becomes invulnerable during 12- and 16-second firestorms. Dodge telegraphed meteor circles; the timer advances only while a party member stays inside the glowing arena ring. |
+
+Boss HUD shows separate life bars, invulnerability, remaining summons/seals or the firestorm countdown. All shape and phase state is synchronized by the host, including late joins mid-encounter. A final defeat unlocks the existing chapter passage or victory screen.
 
 ## Character progression
 Each level beyond level 1 grants one skill point, including points from existing XP. Spend points in three independent branches: Vanguard (damage and attack speed), Guardian (health, defense and potion healing), or Wayfarer (movement, stamina recovery and dash cost). Invest two points in the preceding node to unlock the next. Skill choices are personal and permanent for the journey.
@@ -34,7 +45,7 @@ Run `node tests/game.test.cjs` from the repository. Add `--stress` for 60 more g
 
 Original world, art, and game code generated with Canvas and vanilla JavaScript.
 
-## Co-op multiplayer (v6)
+## Co-op multiplayer (v7)
 
 - On the title screen, choose **Customize character**, set a name and appearance, and save it. Appearance is stored locally and applies to single-player and online.
 - Choose **Multiplayer → Create lobby**. Share the ten-character code; up to three friends can join from the same game page via **Join lobby**. The host can start the adventure at any time, and friends may join an active expedition.

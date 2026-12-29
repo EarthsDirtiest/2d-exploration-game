@@ -30,7 +30,7 @@ const camp={...point(52,41),name:'Wayfarer’s Camp',type:'camp'};
 const sanctuary={...point(54,67),name:'The Heart of Veil',type:'sanctuary'};
 const shop={x:camp.x-98,y:camp.y+22,name:'The Iron Lantern',type:'shop'};
 const fortune={x:camp.x+98,y:camp.y+22,name:'Fortune’s Hollow',type:'fortune'};
-const SAFE_RADIUS=175,MAX_POTIONS=5,POTION_PRICE=45,MAX_RANK=30,RUNE_LIMIT=3,PROTOCOL=6;
+const SAFE_RADIUS=175,MAX_POTIONS=5,POTION_PRICE=75,MAX_RANK=30,RUNE_LIMIT=3,PROTOCOL=7;
 const ENEMY_CAPS=[5,15,30];
 const SKILL_BRANCHES=[
  {name:'Vanguard',icon:'⚔',color:'#e4ae7c',nodes:[
@@ -97,9 +97,9 @@ function attackTime(w,a){return w.cooldown/(1+bonus('attack',a))}
 function damageTaken(amount,a){return Math.max(1,Math.round(amount*(1-Math.min(.65,bonus('defense',a)))))}
 
 const CHAPTERS=[
- {name:'Isle of Veil',subtitle:'I · THE LOST LIGHTS',lanterns:6,treasure:'dagger',guardian:'The Hollow Warden',bossHp:280,bossDamage:25,bossColor:'#e7ba78',story:'When the six lanterns went dark, the roads became dangerous. Their keepers vanished, leaving the Heart of Veil sealed by a guardian that no longer recognizes the light.',victory:'The Warden lowers its blade. Beneath the altar, a passage opens into the mist. The keepers did not disappear: they followed the light to another shore.'},
- {name:'The Drowned Vale',subtitle:'II · ECHOES IN THE MIST',lanterns:4,treasure:'emberlance',guardian:'The Tidebound Oracle',bossHp:520,bossDamage:32,bossColor:'#86d5db',story:'Beyond the mist lies a drowned kingdom. Its bells ring beneath the water. Four memory lanterns hold the names of those who resisted the shadow.',victory:'The Oracle dissolves into a tide of silver light. Its final memory reveals the source of the darkness: a crown beneath an island of ash.'},
- {name:'Crown of Ash',subtitle:'III · THE LAST DAWN',lanterns:4,treasure:'starbow',guardian:'The Ashen King',bossHp:860,bossDamage:40,bossColor:'#f6a58b',story:'An ancient king sought to keep his people safe by hoarding every lantern. The stolen light twisted into fire. Four final flames can break his crown and restore the dawn.',victory:'The crown shatters. Light spills from the old king and crosses the sea. The lanterns return to their keepers, and the worlds of Veil are free.'}
+ {name:'Isle of Veil',subtitle:'I · THE LOST LIGHTS',lanterns:6,treasure:'dagger',guardian:'The Hollow Warden',bossHp:480,bossDamage:29,bossLives:3,bossMode:'wards',bossReward:240,bossXP:280,bossHint:'The Warden has three lives. When a life is depleted, its ward shield is unbreakable until every summoned Oathguard is defeated.',bossColor:'#e7ba78',story:'When the six lanterns went dark, the roads became dangerous. Their keepers vanished, leaving the Heart of Veil sealed by a guardian that no longer recognizes the light.',victory:'The Warden lowers its blade. Beneath the altar, a passage opens into the mist. The keepers did not disappear: they followed the light to another shore.'},
+ {name:'The Drowned Vale',subtitle:'II · ECHOES IN THE MIST',lanterns:4,treasure:'emberlance',guardian:'The Tidebound Oracle',bossHp:1150,bossDamage:38,bossLives:2,bossMode:'seals',bossReward:650,bossXP:520,bossHint:'The Oracle fights from range and has two lives. After its first life, cleanse all three glowing tidal seals with E (or Interact) while dodging its projectiles.',bossColor:'#86d5db',story:'Beyond the mist lies a drowned kingdom. Its bells ring beneath the water. Four memory lanterns hold the names of those who resisted the shadow.',victory:'The Oracle dissolves into a tide of silver light. Its final memory reveals the source of the darkness: a crown beneath an island of ash.'},
+ {name:'Crown of Ash',subtitle:'III · THE LAST DAWN',lanterns:4,treasure:'starbow',guardian:'The Ashen King',bossHp:3900,bossDamage:48,bossLives:1,bossMode:'storm',bossReward:1400,bossXP:850,bossHint:'The King has one massive health pool. At two-thirds and one-third health he summons a firestorm: stay within the marked arena and dodge the warned meteor circles until the countdown ends.',bossColor:'#f6a58b',story:'An ancient king sought to keep his people safe by hoarding every lantern. The stolen light twisted into fire. Four final flames can break his crown and restore the dawn.',victory:'The crown shatters. Light spills from the old king and crosses the sea. The lanterns return to their keepers, and the worlds of Veil are free.'}
 ];
 const chapterLore=[
  null,
@@ -123,20 +123,20 @@ const chapterKeepsakes=[
 ];
 const additionalWeapons=[
  {id:'dagger',name:'Moonfang Daggers',icon:'✧',cost:0,damage:31,range:46,cooldown:.24,desc:'Chest reward. Blazing-fast close strikes.',color:'#a9e3dd',kind:'sword',loot:true},
- {id:'frostblade',name:'Frostforged Edge',icon:'⚔',cost:1100,damage:72,range:65,cooldown:.39,desc:'A precise blade for the drowned kingdom.',color:'#a4ddf2',kind:'sword',stage:2},
+ {id:'frostblade',name:'Frostforged Edge',icon:'⚔',cost:2800,damage:72,range:65,cooldown:.39,desc:'A precise blade for the drowned kingdom.',color:'#a4ddf2',kind:'sword',stage:2},
  {id:'emberlance',name:'Ember Lance',icon:'➶',cost:0,damage:89,range:112,cooldown:.50,desc:'Chest reward. Pierces enemies at long melee range.',color:'#fac29a',kind:'spear',loot:true},
- {id:'stormaxe',name:'Thundercleaver',icon:'⛏',cost:1750,damage:125,range:80,cooldown:.72,desc:'A devastating wide arc.',color:'#c7b2fa',kind:'axe',stage:2},
- {id:'sunblade',name:'Sunsteel Greatsword',icon:'⚔',cost:2700,damage:142,range:76,cooldown:.44,desc:'The blade of the legendary keepers.',color:'#ffdb83',kind:'sword',stage:3},
+ {id:'stormaxe',name:'Thundercleaver',icon:'⛏',cost:4700,damage:125,range:80,cooldown:.72,desc:'A devastating wide arc.',color:'#c7b2fa',kind:'axe',stage:2},
+ {id:'sunblade',name:'Sunsteel Greatsword',icon:'⚔',cost:7200,damage:142,range:76,cooldown:.44,desc:'The blade of the legendary keepers.',color:'#ffdb83',kind:'sword',stage:3},
  {id:'starbow',name:'Starfall Bow',icon:'➶',cost:0,damage:105,range:270,cooldown:.48,desc:'Chest reward. Piercing celestial arrows.',color:'#c4bfff',kind:'bow',loot:true},
- {id:'crownreaper',name:'Crown Reaper',icon:'⛏',cost:4200,damage:200,range:96,cooldown:.82,desc:'A massive weapon forged in the royal flames.',color:'#ffae85',kind:'axe',stage:3}
+ {id:'crownreaper',name:'Crown Reaper',icon:'⛏',cost:11000,damage:200,range:96,cooldown:.82,desc:'A massive weapon forged in the royal flames.',color:'#ffae85',kind:'axe',stage:3}
 ];
 
 const weapons=[
  {id:'blade',name:'Wayfarer’s Blade',icon:'⚔',cost:0,damage:22,range:49,cooldown:.46,desc:'Reliable starter sword.',color:'#c6d9d4',kind:'sword'},
- {id:'iron',name:'Ironwood Sword',icon:'⚔',cost:140,damage:34,range:55,cooldown:.39,desc:'Faster strikes and a sharper edge.',color:'#d7e4dc',kind:'sword'},
- {id:'spear',name:'Thorn Spear',icon:'➶',cost:260,damage:38,range:91,cooldown:.47,desc:'Keep dangerous creatures at a distance.',color:'#a7dbad',kind:'spear'},
- {id:'axe',name:'Stonecleaver',icon:'⛏',cost:420,damage:67,range:68,cooldown:.72,desc:'Heavy sweeping blows hit multiple targets.',color:'#e4b076',kind:'axe'},
- {id:'bow',name:'Veilbow',icon:'➶',cost:650,damage:43,range:230,cooldown:.57,desc:'Fires a piercing arrow at the nearest enemy.',color:'#c0b9f1',kind:'bow'}
+ {id:'iron',name:'Ironwood Sword',icon:'⚔',cost:350,damage:34,range:55,cooldown:.39,desc:'Faster strikes and a sharper edge.',color:'#d7e4dc',kind:'sword'},
+ {id:'spear',name:'Thorn Spear',icon:'➶',cost:650,damage:38,range:91,cooldown:.47,desc:'Keep dangerous creatures at a distance.',color:'#a7dbad',kind:'spear'},
+ {id:'axe',name:'Stonecleaver',icon:'⛏',cost:1100,damage:67,range:68,cooldown:.72,desc:'Heavy sweeping blows hit multiple targets.',color:'#e4b076',kind:'axe'},
+ {id:'bow',name:'Veilbow',icon:'➶',cost:1750,damage:43,range:230,cooldown:.57,desc:'Fires a piercing arrow at the nearest enemy.',color:'#c0b9f1',kind:'bow'}
 ];
 weapons.push(...additionalWeapons);
 const enemyKinds={
@@ -319,7 +319,7 @@ function numberOr(v,fallback=0,max=99999999){return Number.isSafeInteger(v)&&v>=
 function playerRank(){return Math.min(MAX_RANK,1+Math.floor(Math.sqrt(state.xp/45)))}
 function maxHp(a){return 100+(playerRank()-1)*9+bonus('health',a)}
 function damageValue(w,a){return Math.round(w.damage*(1+(playerRank()-1)*.045)*(1+bonus('damage',a)))}
-function gainXP(amount){const old=playerRank();state.xp=Math.max(state.xp,Math.min(45*(MAX_RANK-1)**2,state.xp+Math.max(0,Math.floor(amount))));if(playerRank()>old){state.hp=Math.min(maxHp(),state.hp+22);if(hostActive())for(const a of mp.members.values())a.hp=Math.min(maxHp(a),a.hp+22);if(enemies.length)for(const e of enemies)if(e.kind!=='boss'&&e.hp===e.maxHp&&!e.active&&allActors().every(a=>dist(a,e)>200))rescaleEnemy(e);toast('Level '+playerRank()+' · skill points available!');}dirty=true}
+function gainXP(amount){const old=playerRank();state.xp=Math.max(state.xp,Math.min(45*(MAX_RANK-1)**2,state.xp+Math.max(0,Math.floor(amount))));if(playerRank()>old){state.hp=Math.min(maxHp(),state.hp+22);if(hostActive())for(const a of mp.members.values())a.hp=Math.min(maxHp(a),a.hp+22);if(enemies.length)for(const e of enemies)if(e.kind!=='boss'&&!e.ward&&e.hp===e.maxHp&&!e.active&&allActors().every(a=>dist(a,e)>200))rescaleEnemy(e);toast('Level '+playerRank()+' · skill points available!');}dirty=true}
 function enemyXP(e){const rank=playerRank(),gap=rank-e.stats.level;
  if(e.kind==='boss')return e.stats.xp;
  if(rank>ENEMY_CAPS[worldStage-1])return Math.max(1,Math.floor(e.stats.xp*(rank===ENEMY_CAPS[worldStage-1]+1?.04:.01)));
@@ -385,10 +385,15 @@ $('close').onclick=closePanel;
 function showMap(){if(mode!=='play')return;openPanel(chapter().name,'EXPLORER’S MAP','<canvas id="bigMap" class="world-map" width="648" height="492" aria-label="Map of the current island"></canvas><div class="map-legend"><span><b>●</b> You</span><span><b>◆</b> Lantern</span><span>◇ Unlit lantern</span><span>✦ Sanctuary</span><span>■ Shop / fortune table</span><span>◈ Discovered crate</span></div><p class="note">Darkened areas are unexplored. Follow the winding roads to each lantern. World seed: '+(state.seed||'Classic')+'.</p>','play','map');drawMap($('bigMap').getContext('2d'),true)}
 function showJournal(){if(mode!=='play')return;openPanel('The field journal','DISCOVERIES', '<p>'+state.lit.length+' of '+relics.length+' lanterns recovered · '+state.found.length+' of '+caches.length+' hidden keepsakes · '+state.kills+' creatures defeated.</p><p>'+chapter().story+'</p>'+state.history.map(h=>'<div class="journal-entry"><div class="journal-icon">✦</div><div><h3>'+CHAPTERS[h.level-1].name+'</h3><p>'+CHAPTERS[h.level-1].victory+'</p></div></div>').join('')+relics.map(r=>'<div class="journal-entry'+(state.lit.includes(r.id)?'':' locked')+'"><div class="journal-icon">'+(state.lit.includes(r.id)?'✦':'◇')+'</div><div><h3>'+r.name+'</h3><p>'+(state.lit.includes(r.id)?r.story:'Unlit · '+r.region)+'</p></div></div>').join('')+'<h3 style="margin-top:22px">Keepsakes</h3>'+caches.map(r=>'<div class="journal-entry'+(state.found.includes(r.id)?'':' locked')+'"><div class="journal-icon">'+(state.found.includes(r.id)?'✧':'·')+'</div><div><h3>'+(state.found.includes(r.id)?r.name:'Unknown keepsake')+'</h3><p>'+(state.found.includes(r.id)?r.story:'Search away from the roads.')+'</p></div></div>').join(''),'play','journal')}
 function pause(){if(mode!=='play')return;if(mp){showParty();return}openPanel('Take a moment','JOURNEY PAUSED','<p>Your discoveries and position are saved automatically on this device.</p><div class="panel-actions"><button id="resume" class="primary">Resume journey <span>→</span></button><button id="help" class="secondary">How to play</button><button id="customizePause" class="secondary">Customize character</button><button id="title" class="secondary">Return to title</button></div>','play','pause');$('resume').onclick=closePanel;$('customizePause').onclick=()=>showCustomization('play');$('help').onclick=()=>{openPanel('How to play','FIELD GUIDE','<p><b>Move:</b> WASD or arrow keys. On touchscreens, use the joystick.</p><p><b>Interact:</b> Press E or tap Interact near a lantern, merchant, fortune table or keepsake.</p><p><b>Map:</b> Press M or use the Map button. Open the journal with J. Awaken every lantern on the current island, challenge its guardian at the sanctuary, and travel to the next chapter.</p><p><b>Combat:</b> Press Space, click the world, or use Attack. Your weapon targets nearby enemies. Walk over dropped coins to collect them. Buy weapons at the camp shop and equip them in your inventory (I).</p><p><b>Health:</b> Return to camp to recover. If you fall, you wake at camp without losing your gear or coins. Press Q to drink a healing potion, Shift to dash through danger. Gain experience and spend skill points in the progression menu (K). Rare chests contain runes; keep at most three active runes. Carry up to five potions.</p><p><b>Fortune table:</b> Optional coin toss with a 50% chance of doubling your stake. It uses only earned game coins.</p>','play','help')};$('title').onclick=()=>{save();$('continue').hidden=!readSave();setMode('title')}}
-function updateNearby(){nearby=null;let d=Infinity;for(const p of places){if(p.type==='cache'&&state.found.includes(p.id)||p.type==='crate'&&state.opened.includes(p.id)||p.type==='sanctuary'&&state.bossActive)continue;const dd=dist(player,p);if(dd<d&&dd<(p.type==='cache'?47:59)){d=dd;nearby=p}}$('near').hidden=!nearby||mode!=='play';if(nearby){const p=nearby;$('nearText').textContent=p.type==='crate'?'Open '+p.name:p.type==='cache'?'Inspect keepsake':p.type==='relic'?(state.lit.includes(p.id)?'Read '+p.name:'Light '+p.name):p.type==='sanctuary'?(state.bossDefeated?'Visit the passage':'Visit '+sanctuary.name):p.type==='shop'?'Browse weapons':p.type==='fortune'?'Visit fortune table':'Read camp sign';}}
+function updateNearby(){nearby=null;let d=Infinity;for(const p of [...places,...(boss?.shield==='seals'?boss.seals.filter(q=>!q.done):[])]){if(p.type==='cache'&&state.found.includes(p.id)||p.type==='crate'&&state.opened.includes(p.id)||p.type==='sanctuary'&&state.bossActive)continue;const dd=dist(player,p);if(dd<d&&dd<(p.type==='bossSeal'?50:p.type==='cache'?47:59)){d=dd;nearby=p}}$('near').hidden=!nearby||mode!=='play';if(nearby){const p=nearby;$('nearText').textContent=p.type==='bossSeal'?'Cleanse tidal seal':p.type==='crate'?'Open '+p.name:p.type==='cache'?'Inspect keepsake':p.type==='relic'?(state.lit.includes(p.id)?'Read '+p.name:'Light '+p.name):p.type==='sanctuary'?(state.bossDefeated?'Visit the passage':'Visit '+sanctuary.name):p.type==='shop'?'Browse weapons':p.type==='fortune'?'Visit fortune table':'Read camp sign';}}
 function interact(){
  if(mode!=='play')return;updateNearby();const p=nearby;if(!p){toast('Move closer to a lantern, merchant or loot chest.');return}
+ if(p.type==='bossSeal'){if(guestActive())sendAction('cleanseSeal',p.id);else cleanseSeal(player,p.id);return}
  if(p.type==='shop'){showShop();return}if(p.type==='fortune'){if(mp){toast('The fortune table is available in single player.');return}showFortune();return}
+ if(guestActive()&&p.type==='sanctuary'&&!state.bossDefeated){
+  if(state.lit.length<relics.length){toast('Awaken the remaining '+(relics.length-state.lit.length)+' lanterns first.');return}
+  if(!state.bossActive){showBossBriefing(()=>sendAction('interact','sanctuary'));return}
+ }
  if(guestActive()&&p.type!=='camp'){if(p.type==='sanctuary'&&state.bossDefeated){if(state.win)showVictory();else toast('The host will lead the party to the next island.');return}sendAction('interact',p.id||p.type);return}
  if(p.type==='crate'){openCrate(p);return}
  if(p.type==='relic'){const fresh=!state.lit.includes(p.id);if(fresh){state.lit.push(p.id);state.totalLanterns++;gainXP(25*worldStage);updateHud();save()}
@@ -398,15 +403,18 @@ function interact(){
  if(state.lit.length<relics.length){openPanel(sanctuary.name,'DORMANT SANCTUARY','<div class="lore-symbol">◇</div><p>Awaken the remaining '+(relics.length-state.lit.length)+' lanterns to restore the altar and challenge its guardian.</p>');return}
  if(state.bossDefeated){if(worldStage===CHAPTERS.length)showVictory();else showPassage();return}
  if(state.bossActive){toast('The guardian is awake. Defeat it to continue.');return}
- openPanel(chapter().guardian,'THE GUARDIAN AWAKENS','<div class="lore-symbol">♜</div><p>'+chapter().story+'</p><p>Prepare for the guardian’s sweeping strikes and waves of projectiles. Watch its attack warnings, dodge with Shift, and use healing potions with Q.</p><div class="panel-actions"><button class="primary" id="challenge">Challenge guardian <span>→</span></button><button class="secondary" id="prepare">Prepare first</button></div>');
- $('challenge').onclick=()=>{closePanel();activateBoss()};$('prepare').onclick=closePanel;
+ showBossBriefing(activateBoss);
+}
+function showBossBriefing(begin){
+ openPanel(chapter().guardian,'THE GUARDIAN AWAKENS','<div class="lore-symbol">♜</div><p>'+chapter().story+'</p><p>'+chapter().bossHint+' Watch the attack warnings, dodge with Shift, and use healing potions with Q. Retreating as a party resets the encounter.</p><div class="panel-actions"><button class="primary" id="challenge">Challenge guardian <span>→</span></button><button class="secondary" id="prepare">Prepare first</button></div>');
+ $('challenge').onclick=()=>{closePanel();begin()};$('prepare').onclick=closePanel;
 }
 
 function drawMap(ctx,big=false){const w=ctx.canvas.width,h=ctx.canvas.height,sx=w/W,sy=h/H;ctx.imageSmoothingEnabled=false;ctx.drawImage(baseMap,0,0,w,h);for(let yy=0;yy<FH;yy++)for(let xx=0;xx<FW;xx++)if(!state.fog[yy*FW+xx])rect(ctx,xx*FOG*TILE*sx,yy*FOG*TILE*sy,Math.ceil(FOG*TILE*sx)+1,Math.ceil(FOG*TILE*sy)+1,'#081e2bb8');
  for(const p of [...relics,sanctuary]){const x=p.x*sx,y=p.y*sy,lit=state.lit.includes(p.id)||p.type==='sanctuary'&&state.bossDefeated,r=big?6:3;poly(ctx,[[x,y-r],[x+r,y],[x,y+r],[x-r,y]],lit?'#f4cb76':p.type==='sanctuary'?'#d8dcf0':'#b9cbbd');if(!lit)poly(ctx,[[x,y-r+2],[x+r-2,y],[x,y+r-2],[x-r+2,y]],'#263b3d');if(big){ctx.font='11px Georgia';ctx.textAlign='center';ctx.textBaseline='top';ctx.fillStyle='#061d23';ctx.fillText(p.name,x+1,y+9);ctx.fillStyle='#f0e2b9';ctx.fillText(p.name,x,y+8)}}if(big){ctx.font='11px Georgia';ctx.textAlign='center';ctx.fillStyle='#d7ead8';ctx.fillText('Wayfarer’s Camp',camp.x*sx,camp.y*sy-15)}
  for(const p of [shop,fortune]){const x=p.x*sx,y=p.y*sy;rect(ctx,x-(big?3:2),y-(big?3:2),big?6:4,big?6:4,p.type==='shop'?'#f0c482':'#d7c2ef');if(big){ctx.fillStyle='#f1dcb7';ctx.font='10px Georgia';ctx.textAlign=p.type==='shop'?'right':'left';ctx.fillText(p.type==='shop'?'Shop':'Fortune',x+(p.type==='shop'?-5:5),y+3)}}
  for(const p of crates){const i=Math.floor(p.y/(FOG*TILE))*FW+Math.floor(p.x/(FOG*TILE));if(state.fog[i]&&!state.opened.includes(p.id)){const x=p.x*sx,y=p.y*sy;rect(ctx,x-2,y-2,4,4,p.rarity==='epic'?'#f0a8ee':'#e5bf7c')}}
- if(boss&&boss.hp>0){const x=boss.x*sx,y=boss.y*sy;circle(ctx,x,y,big?5:3,'#ec827b')}
+ if(boss&&state.bossActive){const x=boss.x*sx,y=boss.y*sy;circle(ctx,x,y,big?5:3,boss.shield?'#bbdcf4':'#ec827b');for(const q of boss.seals||[])if(!q.done)circle(ctx,q.x*sx,q.y*sy,big?4:2,'#90e9f4')}
  for(const a of remoteActors()){circle(ctx,a.x*sx,a.y*sy,big?5:3,'#8de6da');if(big){ctx.fillStyle='#b8f5e5';ctx.textAlign='center';ctx.font='10px system-ui';ctx.fillText(a.character.name,a.x*sx,a.y*sy-7)}}circle(ctx,player.x*sx,player.y*sy,big?5:3,'#f7d58a');circle(ctx,player.x*sx,player.y*sy,big?2:1,'#fff6d8');}
 function shadow(ctx,x,y,r){ellipse(ctx,x+3,y+3,r,r*.43,'#101f2449')}
 function drawObject(o){
@@ -447,7 +455,8 @@ function render(time){
  c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=worldStage===3?'#594e62':worldStage===2?'#305570':'#2d5a69';c.fillRect(0,0,ww,hh);c.save();c.translate(ww/2,hh/2);c.scale(zoom,zoom);const cx=Math.round(cam.x),cy=Math.round(cam.y);c.translate(-cx,-cy);c.imageSmoothingEnabled=false;
  const left=cx-ww/zoom/2-90,right=cx+ww/zoom/2+90,top=cy-hh/zoom/2-90,bottom=cy+hh/zoom/2+90;
  c.drawImage(terrain,0,0);
- const stack=objects.filter(o=>o.x>left&&o.x<right&&o.y>top&&o.y<bottom).concat(places.filter(o=>o.x>left&&o.x<right&&o.y>top&&o.y<bottom),enemies.filter(o=>o.hp>0&&o.x>left&&o.x<right&&o.y>top&&o.y<bottom),[{...player,type:'player'},...remoteActors().filter(o=>o.x>left&&o.x<right&&o.y>top&&o.y<bottom).map(o=>({...o,type:'partyPlayer'}))]).sort((a,b)=>a.y-b.y);
+ const stack=objects.filter(o=>o.x>left&&o.x<right&&o.y>top&&o.y<bottom).concat(places.filter(o=>o.x>left&&o.x<right&&o.y>top&&o.y<bottom),enemies.filter(o=>(o.hp>0||o===boss&&state.bossActive&&o.shield)&&o.x>left&&o.x<right&&o.y>top&&o.y<bottom),[{...player,type:'player'},...remoteActors().filter(o=>o.x>left&&o.x<right&&o.y>top&&o.y<bottom).map(o=>({...o,type:'partyPlayer'}))]).sort((a,b)=>a.y-b.y);
+ if(boss&&state.bossActive)drawEncounterGround(boss,time);
  for(const d of state.drops)if(d.x>left&&d.x<right&&d.y>top&&d.y<bottom)drawCoinDrop(d,time);
  for(const o of stack){if(o.type==='player')drawPlayer(time);else if(o.type==='partyPlayer')drawPlayer(time,o,false);else if(o.type==='enemy')drawEnemy(o,time);else if(['relic','cache','camp','sanctuary','shop','fortune','crate'].includes(o.type))drawPlace(o,time);else drawObject(o)}
  drawCombatEffects(time);
@@ -473,9 +482,14 @@ if(typeof setInterval==='function')setInterval(()=>{if(document.hidden&&hostActi
 // Combat, merchants and the game-only currency economy.
 function currentWeapon(){return weapons.find(w=>w.id===state.equipped)||weapons[0]}
 function updateCombatHud(){
- const w=currentWeapon(),hp=Math.ceil(state.hp),rank=playerRank(),key=[hp,maxHp(),state.coins,w.id,rank,state.xp,state.potions,skillPoints(),state.build.pending.length,Math.floor(stamina),Math.ceil(poisonTimer),boss?Math.ceil(boss.hp):0,boss&&dist(player,boss)<=420?'near':'far'].join('/');
+ const w=currentWeapon(),hp=Math.ceil(state.hp),rank=playerRank(),key=[hp,maxHp(),state.coins,w.id,rank,state.xp,state.potions,skillPoints(),state.build.pending.length,Math.floor(stamina),Math.ceil(poisonTimer),boss?Math.ceil(boss.hp):0,boss?.life,boss?.phase,boss?.shield,boss?remainingObjective(boss):0,boss&&dist(player,sanctuary)<=420?'near':'far'].join('/');
  if(key===lastCombatHud)return;lastCombatHud=key;
- $('hpValue').textContent=hp+' / '+maxHp();$('healthBar').style.width=(state.hp/maxHp()*100)+'%';$('heroRank').textContent='LV '+rank;$('xpBar').style.width=(rank>=MAX_RANK?100:clamp((state.xp-45*(rank-1)*(rank-1))/(45*(rank*rank-(rank-1)*(rank-1)))*100,0,100))+'%';$('staminaBar').style.width=stamina+'%';$('potionCount').textContent=state.potions+' / '+MAX_POTIONS;$('progressionBadge').textContent=skillPoints()+state.build.pending.length||'';$('progressionBadge').hidden=!skillPoints()&&!state.build.pending.length;$('potionButton').disabled=state.potions<=0||state.hp>=maxHp()&&poisonTimer<=0;$('statusEffect').textContent=poisonTimer>0?'POISONED':'';$('bossHud').hidden=!boss||boss.hp<=0||dist(player,boss)>420;if(boss&&boss.hp>0){$('bossName').textContent=chapter().guardian+' · LV '+boss.stats.level+' · PHASE '+bossPhase(boss);$('bossHealth').style.width=(boss.hp/boss.maxHp*100)+'%';$('bossHP').textContent=Math.ceil(boss.hp)+' / '+boss.maxHp;}
+ $('hpValue').textContent=hp+' / '+maxHp();$('healthBar').style.width=(state.hp/maxHp()*100)+'%';$('heroRank').textContent='LV '+rank;$('xpBar').style.width=(rank>=MAX_RANK?100:clamp((state.xp-45*(rank-1)*(rank-1))/(45*(rank*rank-(rank-1)*(rank-1)))*100,0,100))+'%';$('staminaBar').style.width=stamina+'%';$('potionCount').textContent=state.potions+' / '+MAX_POTIONS;$('progressionBadge').textContent=skillPoints()+state.build.pending.length||'';$('progressionBadge').hidden=!skillPoints()&&!state.build.pending.length;$('potionButton').disabled=state.potions<=0||state.hp>=maxHp()&&poisonTimer<=0;$('statusEffect').textContent=poisonTimer>0?'POISONED':'';$('bossHud').hidden=!boss||!state.bossActive||dist(player,sanctuary)>420;if(boss&&state.bossActive){
+  $('bossName').textContent=chapter().guardian+' · LV '+boss.stats.level;
+  $('bossHP').textContent=boss.shield?'INVINCIBLE':Math.ceil(boss.hp)+' / '+boss.maxHp;
+  $('bossStatus').textContent=bossStatus(boss);$('bossHud').classList[boss.shield?'add':'remove']('shielded');
+  for(let i=1;i<=3;i++){$('bossLifeSlot'+i).hidden=i>boss.lives;$('bossLife'+i).style.width=(i<boss.life?0:i>boss.life?100:clamp(boss.hp/boss.maxHp*100,0,100))+'%'}
+ }
  $('coins').textContent=state.coins.toLocaleString('en-US');$('weaponName').textContent=w.name;$('weaponIcon').textContent=w.icon;
 }
 function makeEnemies(){
@@ -497,7 +511,7 @@ function moveEnemy(e,dx,dy,amount){
  const a=Math.atan2(dy,dx);
  for(const offset of [0,.5,-.5,1.05,-1.05,1.57,-1.57]){
   const nx=e.x+Math.cos(a+offset)*amount,ny=e.y+Math.sin(a+offset)*amount;
-  if(safeAt(nx,ny)||!isWalkable(nx,ny))continue;
+  if(safeAt(nx,ny)||!isWalkable(nx,ny)||e.ward&&dist({x:nx,y:ny},sanctuary)>170)continue;
   if(enemies.some(o=>o!==e&&o.hp>0&&Math.hypot(nx-o.x,ny-o.y)<15))continue;
   e.x=nx;e.y=ny;e.dir=dx>=0?1:-1;e.move=.15;return true;
  }
@@ -508,15 +522,29 @@ function resetEnemy(e){
 }
 function floatText(x,y,text,color='#ffdf99'){effects.push({kind:'text',x,y,text,color,life:.85,max:.85})}
 function hitEnemy(e,damage,angle){
- if(e.hp<=0||e.kind==='boss'&&allActors().every(a=>dist(a,sanctuary)>340))return;
- e.hp=Math.max(0,e.hp-damage);e.flash=.20;e.active=true;floatText(e.x,e.y-35,'−'+damage,'#fff0c8');
+ if(e.kind==='boss'){
+  if(!state.bossActive||allActors().every(a=>dist(a,sanctuary)>340))return false;
+  e.retreat=false;
+  if(e.shield){if(e.flash<=0){floatText(e.x,e.y-92,'INVINCIBLE','#b2e8fa');e.flash=.35}return false}
+ }
+ if(e.hp<=0||e.ward&&boss?.shield!=='wards')return false;
+ const old=e.hp;let next=Math.max(0,old-damage);
+ if(e.kind==='boss'&&e.mode==='storm'&&e.phase<3){
+  const threshold=Math.ceil(e.maxHp*(3-e.phase)/3);
+  if(next<=threshold){e.hp=threshold;e.flash=.2;floatText(e.x,e.y-80,'−'+(old-threshold),'#fff0c8');beginBossShield(e);return true}
+ }
+ e.hp=next;e.flash=.20;e.active=true;floatText(e.x,e.y-35,'−'+Math.min(old,damage),'#fff0c8');
  if(e.hp===0){
-  e.respawn=28;e.windup=0;state.kills++;const amount=e.stats.reward,xp=enemyXP(e);gainXP(xp);floatText(e.x,e.y-52,'+'+xp+' XP','#b7d9ec');
-  if(e.kind==='boss'){state.coins+=amount;completeBoss();return}state.drops.push({x:e.x,y:e.y,amount});effects.push({kind:'burst',x:e.x,y:e.y-10,life:.52,max:.52,color:e.stats.color});
-  save();
- }else if(Number.isFinite(angle)&&e.kind!=='stone'&&e.kind!=='sentinel'&&e.kind!=='boss'){
+  e.windup=0;
+  if(e.ward){effects.push({kind:'burst',x:e.x,y:e.y-10,life:.65,max:.65,color:'#d9c7ff'});if(boss?.shield==='wards'&&remainingObjective(boss)===0)endBossShield(boss);else updateCombatHud();return true}
+  if(e.kind==='boss'&&e.life<e.lives){beginBossShield(e);return true}
+  e.respawn=28;state.kills++;const amount=e.stats.reward,xp=enemyXP(e);gainXP(xp);floatText(e.x,e.y-52,'+'+xp+' XP','#b7d9ec');
+  if(e.kind==='boss'){state.coins+=amount;completeBoss();return true}
+  state.drops.push({x:e.x,y:e.y,amount});effects.push({kind:'burst',x:e.x,y:e.y-10,life:.52,max:.52,color:e.stats.color});save();
+ }else if(Number.isFinite(angle)&&e.kind!=='stone'&&e.kind!=='sentinel'&&e.kind!=='boss'&&!e.ward){
   const nx=e.x+Math.cos(angle)*9,ny=e.y+Math.sin(angle)*9;if(!safeAt(nx,ny)&&isWalkable(nx,ny)){e.x=nx;e.y=ny}
  }
+ return true
 }
 function damagePlayer(amount){
  if((mode!=='play'&&!hostActive())||hurtCooldown>0||dashTimer>0||safeAt(player.x,player.y))return;
@@ -524,7 +552,7 @@ function damagePlayer(amount){
  if(state.hp===0){
   state.deaths++;state.hp=maxHp();setPotions(null,Math.max(state.potions,1));poisonTimer=0;stamina=100;dashTimer=0;player.x=camp.x;player.y=camp.y+64;player.moving=false;cam.x=player.x;cam.y=player.y;
   keys.clear();attackHeld=false;resetStick();if(!hostActive()){projectiles.length=0;effects.length=0;}
-  for(const e of enemies)if(!hostActive()&&e.hp>0){resetEnemy(e);if(e.kind==='boss'){e.phase=1;e.pattern=0;e.retreat=true}}
+  if(!hostActive()){for(const e of enemies)if(e.hp>0&&!e.ward&&e.kind!=='boss')resetEnemy(e);if(boss&&state.bossActive)resetBoss(boss,true)}
   hurtCooldown=1.5;attackCooldown=.3;reveal();updateHud();save();
   toast('You fell in the wilds. Your coins and weapons are safe.');
  }else updateCombatHud();
@@ -554,14 +582,15 @@ function updateCombat(dt){
  if(safe){poisonTimer=0;if(state.hp<maxHp()){state.hp=Math.min(maxHp(),state.hp+24*dt);dirty=true}}
  if(mode==='play'&&(attackHeld||keys.has(' ')))attack();if(mode!=='play'&&!hostActive())return;
  for(const e of enemies){
-  if(e.kind!=='boss'&&e.hp===e.maxHp&&!e.active&&e.stats.level!==enemyLevel(e)&&allActors().every(a=>dist(a,e)>200))rescaleEnemy(e);
+  if(e.kind!=='boss'&&!e.ward&&e.hp===e.maxHp&&!e.active&&e.stats.level!==enemyLevel(e)&&allActors().every(a=>dist(a,e)>200))rescaleEnemy(e);
   const k=e.stats;
-  if(e.kind==='boss'){if(e.hp>0)updateBoss(e,dt);continue}
+  if(e.kind==='boss'){if(state.bossActive)updateBoss(e,dt);continue}
+  if(e.ward&&(e.hp<=0||boss?.shield!=='wards'))continue;
   if(e.hp<=0){e.respawn-=dt;if(e.respawn<=0&&allActors().every(a=>Math.hypot(a.x-e.homeX,a.y-e.homeY)>200))resetEnemy(e);continue}
   e.flash=Math.max(0,e.flash-dt);e.cooldown=Math.max(0,e.cooldown-dt);e.move=Math.max(0,e.move-dt);
   const target=nearestActor(e),pd=dist(target,e),hd=Math.hypot(e.x-e.homeX,e.y-e.homeY);
   if(pd>600&&hd<3){e.active=false;e.windup=0;continue}
-  if(safeAt(target.x,target.y)||hd>315||pd>k.aggro+100){e.active=false;e.windup=0;if(hd>5)moveEnemy(e,e.homeX-e.x,e.homeY-e.y,k.speed*.85*dt);continue}
+  if(safeAt(target.x,target.y)||e.ward&&dist(target,sanctuary)>220||hd>315||pd>k.aggro+100){e.active=false;e.windup=0;if(hd>5)moveEnemy(e,e.homeX-e.x,e.homeY-e.y,k.speed*.85*dt);continue}
   if(pd<k.aggro)e.active=true;
   if(!e.active){if(hd>7)moveEnemy(e,e.homeX-e.x,e.homeY-e.y,k.speed*.7*dt);continue}
   if(e.windup>0){
@@ -785,52 +814,164 @@ function drawCrate(p,time){
  shadow(c,x,y,15);rect(c,x-13,y-14,26,16,'#4e493d');rect(c,x-11,y-13,22,12,'#8e7450');rect(c,x-10,y-12,20,2,color);rect(c,x-9,y-12,2,13,'#c7af76');rect(c,x+7,y-12,2,13,'#c7af76');
  if(open){poly(c,[[x-13,y-14],[x-11,y-23],[x+11,y-23],[x+13,y-14]],'#51473b');rect(c,x-9,y-12,18,6,'#243b38')}else{rect(c,x-13,y-18,26,7,color);rect(c,x-2,y-13,4,5,'#fff0af');glow(x,y-14,p.rarity==='epic'?38:22,color+'44');if(p.rarity==='epic'){const b=Math.sin(time*3)*3;poly(c,[[x,y-34+b],[x+4,y-29+b],[x,y-24+b],[x-4,y-29+b]],color)}}
 }
-function bossPhase(e){const ratio=e.hp/e.maxHp;return ratio>.67?1:ratio>.33?2:3}
-function fireOrb(e,angle,damage,color,poison=false,speed=170){projectiles.push({x:e.x+Math.cos(angle)*18,y:e.y+Math.sin(angle)*18,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:1.75,kind:'orb',damage,color,poison,source:e.kind})}
-function spawnBoss(){
- if(boss&&boss.hp>0)return boss;
- const ch=chapter(),k={...enemyKinds.boss,name:ch.guardian,hp:ch.bossHp,damage:ch.bossDamage,color:ch.bossColor,reward:80*worldStage,xp:150*worldStage,level:ENEMY_CAPS[worldStage-1]};
+function bossPhase(e){return e.phase||1}
+function remainingObjective(e){
+ if(!e)return 0;
+ if(e.shield==='wards')return enemies.filter(q=>q.ward&&q.hp>0).length;
+ if(e.shield==='seals')return e.seals.filter(q=>!q.done).length;
+ if(e.shield==='storm')return Math.ceil(e.stormTime);
+ return 0
+}
+function bossStatus(e){
+ if(e.shield==='wards')return 'Life '+e.life+' / '+e.lives+' · Shielded: defeat '+remainingObjective(e)+' Oathguard'+(remainingObjective(e)===1?'':'s');
+ if(e.shield==='seals')return 'Life '+e.life+' / '+e.lives+' · Cleanse '+remainingObjective(e)+' tidal seal'+(remainingObjective(e)===1?'':'s')+' (E / Interact)';
+ if(e.shield==='storm')return 'Firestorm '+(e.phase-1)+' / 2 · '+remainingObjective(e)+'s · Stay within the ring';
+ return e.mode==='storm'?'Fury phase '+e.phase+' / 3':'Life '+e.life+' / '+e.lives;
+}
+function bossNotice(msg){if(hostActive())onlineNotice(msg);else toast(msg)}
+function fireOrb(e,angle,damage,color,poison=false,speed=170){projectiles.push({x:e.x+Math.cos(angle)*18,y:e.y+Math.sin(angle)*18,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:1.75,kind:'orb',damage,color,poison,source:e.ward?'ward':e.kind})}
+function clearBossSummons(){
+ enemies=enemies.filter(q=>!q.ward);
+ // Also cancel any outstanding guardian/ward projectiles, including those being iterated this tick.
+ for(const p of projectiles)if(p.source==='boss'||p.source==='ward')p.life=0;
+ projectiles=projectiles.filter(p=>p.life>0)
+}
+function makeBoss(size=1){
+ const ch=chapter(),partySize=clamp(Math.floor(size)||1,1,4),hp=Math.round(ch.bossHp*(1+.4*(partySize-1))),k={...enemyKinds.boss,name:ch.guardian,hp,damage:ch.bossDamage,color:ch.bossColor,reward:ch.bossReward,xp:ch.bossXP,level:ENEMY_CAPS[worldStage-1]};
  const x=sanctuary.x,y=sanctuary.y-45;
- boss={x,y,homeX:x,homeY:y,type:'enemy',kind:'boss',stats:k,hp:k.hp,maxHp:k.hp,respawn:0,windup:0,cooldown:1.1,flash:0,dir:1,active:true,seed:0,move:0,pattern:0,targetX:x,targetY:y,phase:1,retreat:false};
- enemies.push(boss);return boss
+ return {x,y,homeX:x,homeY:y,type:'enemy',kind:'boss',stats:k,hp,maxHp:hp,respawn:0,windup:0,cooldown:1.1,flash:0,dir:1,active:true,seed:0,move:0,pattern:0,targetX:x,targetY:y,phase:1,life:1,lives:ch.bossLives,mode:ch.bossMode,partySize,shield:'',seals:[],zones:[],stormTime:0,retreat:false};
+}
+function spawnBoss(){
+ if(boss&&state.bossActive)return boss;
+ boss=makeBoss(hostActive()?allActors().length:1);enemies.push(boss);return boss
+}
+function resetBoss(e,retreat=false){
+ clearBossSummons();Object.assign(e,makeBoss(hostActive()?allActors().length:1),{retreat});updateCombatHud()
+}
+// The arena's center and roads are connected, and the world generator clears obstacles within 175px.
+// Search only walkable points along clear paths to the arena center; space out the summons.
+function arenaSites(count){
+ const sites=[],rotation=rand(sanctuary.x/TILE,sanctuary.y/TILE,811)*Math.PI*2;
+ function available(q){
+  if(!isWalkable(q.x,q.y)||safeAt(q.x,q.y)||dist(q,sanctuary)<45||dist(q,sanctuary)>162||sites.some(p=>dist(p,q)<30))return false;
+  for(let i=1;i<=12;i++){const t=i/12;if(!isWalkable(sanctuary.x+(q.x-sanctuary.x)*t,sanctuary.y+(q.y-sanctuary.y)*t))return false}return true
+ }
+ for(let i=0;i<count;i++){
+  let selected=null;const preferred=rotation+i*Math.PI*2/count;
+  for(const radius of [108,132,82,150,60]){
+   for(let j=0;j<48;j++){const offset=(j%2?1:-1)*Math.ceil(j/2)*Math.PI/24,a=preferred+offset,q={x:Math.round(sanctuary.x+Math.cos(a)*radius),y:Math.round(sanctuary.y+Math.sin(a)*radius)};if(available(q)){selected=q;break}}
+   if(selected)break
+  }
+  if(selected)sites.push(selected)
+ }
+ return sites
+}
+function makeWard(e,at,kind,level,slot){
+ const base=enemyStats(kind,at,level),hp=Math.round(base.hp*(1.04+.16*(e.partySize-1))*(1+.12*(e.life-1)));
+ const k={...base,name:'Oathguard',hp,damage:Math.max(1,Math.round(base.damage*.86)),color:'#d8c6f4',reward:0,xp:0};
+ return {...at,homeX:at.x,homeY:at.y,ward:true,slot,type:'enemy',kind,stats:k,hp,maxHp:hp,respawn:Infinity,windup:0,cooldown:.8+slot*.12,flash:0,dir:1,active:true,seed:slot*.17,move:0}
+}
+function beginBossShield(e){
+ clearBossSummons();e.shield=e.mode;e.windup=0;e.cooldown=.95;e.zones=[];e.pattern=0;e.x=e.homeX;e.y=e.homeY;e.seals=[];
+ if(e.mode==='wards'){
+  const count=e.life+1+Math.floor((e.partySize-1)/2),kinds=e.life===1?['stone','stalker','wraith']:['sentinel','stalker','stone','wraith'];
+  for(const [i,at] of arenaSites(count).entries())enemies.push(makeWard(e,at,kinds[i%kinds.length],enemyLevel(at),i));
+  if(!remainingObjective(e)){endBossShield(e);return}
+  bossNotice('Shield raised! Defeat every Oathguard to break it.')
+ }else if(e.mode==='seals'){
+  e.seals=arenaSites(3).map((q,i)=>({...q,id:'tidal-'+i,type:'bossSeal',name:'Tidal seal',done:false}));
+  if(!e.seals.length){endBossShield(e);return}
+  bossNotice('Tidal barrier! Cleanse the glowing seals with Interact.')
+ }else{
+  e.phase++;e.stormTime=e.phase===2?12:16;bossNotice('Firestorm! Dodge the meteors inside the glowing arena ring.')
+ }
+ updateCombatHud()
+}
+function endBossShield(e){
+ if(!e.shield)return false;
+ clearBossSummons();e.shield='';e.seals=[];e.zones=[];e.stormTime=0;e.windup=0;e.cooldown=1.2;e.pattern=0;
+ if(e.mode!=='storm'){e.life++;e.phase=e.life;e.hp=e.maxHp}
+ bossNotice(e.mode==='storm'?'Firestorm survived. The King is vulnerable!':'Shield broken! Life '+e.life+' of '+e.lives+' — stay alert.');updateCombatHud();return true
+}
+function cleanseSeal(a,id){
+ if(!state.bossActive||boss?.shield!=='seals')return false;
+ const seal=boss.seals.find(q=>q.id===id&&!q.done);if(!seal||dist(a,seal)>56)return false;
+ seal.done=true;effects.push({kind:'burst',x:seal.x,y:seal.y-8,life:.65,max:.65,color:'#81e3ed'});
+ if(!remainingObjective(boss))endBossShield(boss);else{bossNotice('Tidal seal cleansed · '+remainingObjective(boss)+' remain.');updateCombatHud()}return true
 }
 function activateBoss(){
- if(state.lit.length!==relics.length||state.bossDefeated)return false;
- state.bossActive=true;spawnBoss();state.hp=Math.min(maxHp(),state.hp+Math.ceil(maxHp()*.3));setPotions(null,Math.max(state.potions,2));if(hostActive())for(const a of mp.members.values())setPotions(a,Math.max(a.potions,2));
- updateHud();save();toast(chapter().guardian+' has awakened!');return true
+ if(state.lit.length!==relics.length||state.bossDefeated||state.bossActive)return false;
+ state.bossActive=true;spawnBoss();state.hp=Math.min(maxHp(),state.hp+Math.ceil(maxHp()*.3));setPotions(null,Math.max(state.potions,2));if(hostActive())for(const a of mp.members.values()){a.hp=Math.min(maxHp(a),a.hp+Math.ceil(maxHp(a)*.3));setPotions(a,Math.max(a.potions,2))}
+ updateHud();save();bossNotice(chapter().guardian+' has awakened!');return true
 }
 function updateBoss(e,dt){
  if((mode!=='play'&&!hostActive())||!state.bossActive)return;
- const target=nearestActor(e),phase=bossPhase(e),pd=dist(target,e),arenaDistance=Math.min(...allActors().map(a=>dist(a,sanctuary)));
+ const actors=allActors(),arenaDistance=Math.min(...actors.map(a=>dist(a,sanctuary)));
  e.flash=Math.max(0,e.flash-dt);e.cooldown=Math.max(0,e.cooldown-dt);e.move=Math.max(0,e.move-dt);
- if(arenaDistance>340){
-  if(!e.retreat){e.retreat=true;e.hp=e.maxHp;e.x=e.homeX;e.y=e.homeY;e.windup=0;e.cooldown=1.1;projectiles=projectiles.filter(p=>p.source!=='boss')}
-  return
+ if(arenaDistance>340){if(!e.retreat){resetBoss(e,true);bossNotice('The encounter reset when the party retreated.')}return}
+ e.retreat=false;
+ if(e.shield==='wards')return; // The Warden's shield is powered exclusively by the summoned enemies.
+ if(e.shield==='storm'){
+  if(actors.some(a=>dist(a,sanctuary)<=170)){e.stormTime=Math.max(0,e.stormTime-dt);if(e.stormTime<=0){endBossShield(e);return}}
+  else if(e.windup<=0&&actors.every(a=>dist(a,sanctuary)>220))return; // Leaving the ring pauses the countdown without cancelling active meteors.
  }
- e.retreat=false;if(phase!==e.phase){e.phase=phase;toast('Guardian phase '+phase+' · stay alert!');e.cooldown=.25}
+ const target=nearestActor(e),phase=bossPhase(e),pd=dist(target,e),damage=Math.round(e.stats.damage*(1+.12*(phase-1)));
  if(e.windup>0){
-  e.windup-=dt;
+  e.windup=Math.max(0,e.windup-dt);
   if(e.windup<=0){
-   e.windup=0;e.cooldown=phase===1?1.35:phase===2?1.08:.88;
+   e.cooldown=e.shield==='storm'?.42:e.shield==='seals'?.68:phase===1?1.18:phase===2?.94:.70;
    if(e.attackType==='slam'){
-    const r=phase===3?116:99;effects.push({kind:'strike',x:e.x,y:e.y,range:r,life:.38,max:.38,color:e.stats.color});for(const a of allActors())if(dist(a,e)<r)damageActor(a,e.stats.damage);
+    const r=phase===3?126:108;effects.push({kind:'strike',x:e.x,y:e.y,range:r,life:.38,max:.38,color:e.stats.color});for(const a of actors)if(dist(a,e)<r)damageActor(a,damage);
+   }else if(e.attackType==='undertow'){
+    const r=72;effects.push({kind:'strike',x:e.x,y:e.y,range:r,life:.36,max:.36,color:e.stats.color});for(const a of actors)if(dist(a,e)<r)damageActor(a,Math.round(damage*.85));
+    for(let i=0;i<8;i++)fireOrb(e,i*Math.PI/4+e.pattern*.2,Math.round(damage*.5),e.stats.color,false,170)
+   }else if(e.attackType==='meteor'){
+    const zones=e.zones.slice();e.zones=[];for(const z of zones)effects.push({kind:'strike',x:z.x,y:z.y,range:z.r,life:.42,max:.42,color:e.stats.color});
+    for(const a of actors)if(zones.some(z=>dist(a,z)<z.r))damageActor(a,Math.round(damage*.9))
    }else if(e.attackType==='nova'){
-    const count=phase===1?8:phase===2?10:12,rotation=e.pattern*.32;
-    for(let i=0;i<count;i++)fireOrb(e,rotation+i*Math.PI*2/count,Math.round(e.stats.damage*.65),e.stats.color,false,145+phase*12);
+    const count=e.mode==='seals'?10+phase*2:8+phase*2,rotation=e.pattern*.32;
+    for(let i=0;i<count;i++)fireOrb(e,rotation+i*Math.PI*2/count,Math.round(damage*.57),e.stats.color,false,145+phase*14)
    }else{
-    const a=Math.atan2(e.targetY-e.y,e.targetX-e.x),offsets=phase===1?[0]:phase===2?[-.25,0,.25]:[-.43,-.21,0,.21,.43];
-    for(const off of offsets)fireOrb(e,a+off,Math.round(e.stats.damage*.75),e.stats.color,false,185+phase*12)
+    const a=Math.atan2(e.targetY-e.y,e.targetX-e.x),offsets=e.mode==='seals'?(phase===1?[-.32,0,.32]:[-.6,-.3,0,.3,.6]):phase===1?[0]:phase===2?[-.25,0,.25]:[-.43,-.21,0,.21,.43];
+    for(const off of offsets)fireOrb(e,a+off,Math.round(damage*.68),e.stats.color,false,185+phase*14)
    }
   }return
  }
- if(pd>130&&dist(e,sanctuary)<210)moveEnemy(e,target.x-e.x,target.y-e.y,(48+phase*12+worldStage*6)*dt);
- if(e.cooldown<=0&&pd<320){
-  e.pattern++;e.attackType=pd<102&&e.pattern%2===1?'slam':e.pattern%3===0?'nova':'volley';e.targetX=target.x;e.targetY=target.y;e.windup=e.attackType==='slam'?.85:.78;e.dir=target.x>=e.x?1:-1;
+ if(!e.shield&&e.mode!=='seals'&&pd>110&&dist(e,sanctuary)<155)moveEnemy(e,target.x-e.x,target.y-e.y,(58+phase*12+worldStage*6)*dt);
+ if(e.cooldown<=0&&(pd<320||e.shield==='storm')){
+  e.pattern++;
+  if(e.shield==='storm')e.attackType='meteor';
+  else if(e.mode==='wards')e.attackType=pd<120?'slam':e.pattern%2?'volley':'nova';
+  else if(e.mode==='seals')e.attackType=pd<54?'undertow':e.pattern%2?'volley':'nova';
+  else e.attackType=e.pattern%3===0?'meteor':pd<120?'slam':'nova';
+  e.targetX=target.x;e.targetY=target.y;e.dir=target.x>=e.x?1:-1;
+  e.windup=e.attackType==='meteor'?.88:e.attackType==='slam'?.85:.78;
+  if(e.attackType==='meteor'){
+   e.zones=actors.filter(a=>dist(a,sanctuary)<220).map(a=>({x:a.x,y:a.y,r:e.phase===3?52:45}));
+   // In the final firestorm, alternate a second circle towards the arena center.
+   if(e.shield==='storm'&&e.phase===3&&e.pattern%2===0)e.zones.push({x:sanctuary.x,y:sanctuary.y,r:58})
+  }
+ }
+}
+function drawEncounterGround(e,time){
+ if(e.shield==='storm'){
+  c.save();c.strokeStyle='#ffbc78';c.lineWidth=2;c.beginPath();c.arc(sanctuary.x,sanctuary.y,170,0,Math.PI*2);c.stroke();c.restore()
+ }
+ if(e.shield==='wards'){
+  for(const q of enemies)if(q.ward&&q.hp>0){line(c,[{x:e.x,y:e.y-34},{x:q.x,y:q.y-15}],'#b2d8fa65',2);glow(q.x,q.y-12,31,'#c7a6fa55');circle(c,q.x,q.y-52,5,'#cdb1ff')}
+ }
+ if(e.shield==='seals')for(const q of e.seals){
+  shadow(c,q.x,q.y,17);ellipse(c,q.x,q.y,20,12,q.done?'#526968':'#88dce4');ellipse(c,q.x,q.y,16,9,'#244454');poly(c,[[q.x,q.y-20],[q.x+8,q.y-7],[q.x,q.y+4],[q.x-8,q.y-7]],q.done?'#729190':'#c6f6ff');
+  if(!q.done){glow(q.x,q.y-9,38,'#8de6ed66');c.font='bold 10px system-ui';c.fillStyle='#c9f8ff';c.textAlign='center';c.fillText('SEAL',q.x,q.y-28)}
+ }
+ if(e.windup>0&&e.attackType==='meteor')for(const z of e.zones){
+  circle(c,z.x,z.y,z.r,'#f079452d');c.strokeStyle='#ffbc80';c.lineWidth=2.2;c.beginPath();c.arc(z.x,z.y,z.r,0,Math.PI*2);c.stroke();
+  circle(c,z.x,z.y,Math.max(4,z.r*(1-e.windup/.88)),'#f5804552')
  }
 }
 function completeBoss(){
  if(state.bossDefeated)return;
- state.bossDefeated=true;state.bossActive=false;if(hostActive())for(const a of mp.members.values()){a.hp=maxHp(a);a.poison=0;addPotions(a,2)}projectiles=projectiles.filter(p=>p.source!=='boss');state.hp=maxHp();addPotions(null,2);
+ state.bossDefeated=true;state.bossActive=false;clearBossSummons();if(boss){boss.shield='';boss.seals=[];boss.zones=[]}if(hostActive())for(const a of mp.members.values()){a.hp=maxHp(a);a.poison=0;addPotions(a,2)}projectiles=projectiles.filter(p=>p.source!=='boss');state.hp=maxHp();addPotions(null,2);
  if(!state.history.some(h=>h.level===worldStage))state.history.push({level:worldStage,lit:[...state.lit],found:[...state.found],crates:state.opened.length,explored:percent()});
  if(worldStage===CHAPTERS.length)state.win=true;updateHud();save();if(state.win)showVictory();else showPassage();
 }
@@ -869,16 +1010,38 @@ function drawEnemyLabel(e,x,y,w){
 }
 function drawBoss(e,time){
  const x=e.x,y=e.y,k=e.stats,col=e.flash>0?'#fff5dc':k.color,phase=bossPhase(e);
- shadow(c,x,y,36);glow(x,y-35,62,k.color+'40');
- poly(c,[[x-30,y-50],[x-13,y-70],[x+13,y-70],[x+30,y-50],[x+26,y-7],[x-26,y-7]],'#474957');
- poly(c,[[x-25,y-45],[x-15,y-62],[x+15,y-62],[x+25,y-45],[x+17,y-18],[x-17,y-18]],col);
- rect(c,x-23,y-47,46,9,'#35424a');rect(c,x-12,y-45,7,4,'#fff3ba');rect(c,x+5,y-45,7,4,'#fff3ba');
- poly(c,[[x-20,y-72],[x-27,y-96],[x-8,y-81],[x,y-103],[x+8,y-81],[x+27,y-96],[x+20,y-72]],col);
- rect(c,x-20,y-14,15,16,'#333b43');rect(c,x+5,y-14,15,16,'#333b43');
- poly(c,[[x,y-36],[x+10,y-24],[x,y-12],[x-10,y-24]],'#fff0bc');glow(x,y-24,29,k.color+'66');
- line(c,[{x:x+23,y:y-33},{x:x+52,y:y-72}],col,5);circle(c,x+52,y-72,6,'#eee4c6');
- if(e.windup>0){const r=e.attackType==='slam'?(phase===3?116:99):48;c.strokeStyle='#f18f7e';c.lineWidth=2;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke();if(e.attackType==='slam')ellipse(c,x,y,r,r,'#e3775926');else if(e.attackType==='volley')line(c,[e,{x:e.targetX,y:e.targetY}],'#e7ac7d85',2);else{for(let i=0;i<8;i++){const a=i*Math.PI/4;line(c,[{x,y},{x:x+Math.cos(a)*68,y:y+Math.sin(a)*68}],'#e7ac7d85',1)}}}
- drawEnemyLabel(e,x,y-110,68);
+ shadow(c,x,y,36);glow(x,y-35,65,k.color+'40');
+ if(e.mode==='seals'){
+  // Floating, hooded oracle, with twin orbiting pearls and cascading water robes.
+  const bob=Math.sin(time*2.7)*3,by=y+bob;
+  ellipse(c,x,by-7,29,8,'#8bd4e75a');poly(c,[[x-9,by-63],[x-24,by-43],[x-38,by+4],[x-15,by-3],[x,by+8],[x+15,by-3],[x+38,by+4],[x+24,by-43],[x+9,by-63]],'#3b627b');
+  poly(c,[[x-9,by-60],[x-18,by-39],[x-24,by-3],[x,by-16],[x+24,by-3],[x+18,by-39],[x+9,by-60]],'#78a9c2');
+  poly(c,[[x-22,by-54],[x-13,by-82],[x,by-91],[x+13,by-82],[x+22,by-54]],'#b2d8e6');
+  poly(c,[[x-13,by-59],[x-8,by-77],[x+8,by-77],[x+13,by-59]],'#2a4d64');rect(c,x-7,by-68,4,3,'#e5ffff');rect(c,x+3,by-68,4,3,'#e5ffff');
+  for(let i=0;i<2;i++){const a=time*1.5+i*Math.PI,px=x+Math.cos(a)*42,py=by-35+Math.sin(a)*16;glow(px,py,24,'#81eaf966');circle(c,px,py,9,col);circle(c,px-2,py-2,3,'#e1fbff')}
+  poly(c,[[x,by-49],[x+10,by-36],[x,by-23],[x-10,by-36]],col)
+ }else{
+  if(e.mode==='storm'){
+   poly(c,[[x-16,y-64],[x-42,y-28],[x-56,y+10],[x-20,y-5],[x,y+13],[x+20,y-5],[x+56,y+10],[x+42,y-28],[x+16,y-64]],'#813c46');
+   for(let i=0;i<5;i++){const dx=(i-2)*19,b=Math.sin(time*7+i)*5;poly(c,[[x+dx-7,y+6],[x+dx,y-18-b],[x+dx+7,y+6]],'#f38c5f')}
+  }
+  poly(c,[[x-30,y-50],[x-13,y-70],[x+13,y-70],[x+30,y-50],[x+26,y-7],[x-26,y-7]],e.mode==='wards'?'#535c58':'#453b51');
+  poly(c,[[x-25,y-45],[x-15,y-62],[x+15,y-62],[x+25,y-45],[x+17,y-18],[x-17,y-18]],col);
+  rect(c,x-23,y-47,46,9,'#35424a');rect(c,x-12,y-45,7,4,'#fff3ba');rect(c,x+5,y-45,7,4,'#fff3ba');
+  if(e.mode==='wards'){
+   poly(c,[[x-22,y-54],[x-27,y-80],[x-10,y-72],[x,y-87],[x+10,y-72],[x+27,y-80],[x+22,y-54]],'#a7a99a');rect(c,x-19,y-61,38,10,'#4e585b');
+   rect(c,x-43,y-38,20,29,'#776d60');poly(c,[[x-42,y-39],[x-24,y-39],[x-22,y-19],[x-33,y-6],[x-44,y-19]],'#b9aa89');
+   line(c,[{x:x+23,y:y-30},{x:x+57,y:y-77}],'#e8c99a',6);line(c,[{x:x+34,y:y-37},{x:x+48,y:y-27}],'#8c7862',4)
+  }else{
+   poly(c,[[x-20,y-72],[x-27,y-96],[x-8,y-81],[x,y-103],[x+8,y-81],[x+27,y-96],[x+20,y-72]],col);
+   line(c,[{x:x+23,y:y-32},{x:x+52,y:y-72}],'#e9ad83',5);glow(x+52,y-72,28,'#ffb56a66');circle(c,x+52,y-72,7,'#ffedbc')
+  }
+  rect(c,x-20,y-14,15,16,'#333b43');rect(c,x+5,y-14,15,16,'#333b43');
+  poly(c,[[x,y-36],[x+10,y-24],[x,y-12],[x-10,y-24]],'#fff0bc');glow(x,y-24,29,k.color+'66')
+ }
+ if(e.windup>0&&e.attackType!=='meteor'){const r=e.attackType==='undertow'?72:e.attackType==='slam'?(phase===3?126:108):48;c.strokeStyle='#f18f7e';c.lineWidth=2;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke();if(e.attackType==='slam'||e.attackType==='undertow')ellipse(c,x,y,r,r,e.attackType==='undertow'?'#86d5db40':'#e3775926');else if(e.attackType==='volley')line(c,[e,{x:e.targetX,y:e.targetY}],'#e7ac7d85',2);else{for(let i=0;i<8;i++){const a=i*Math.PI/4;line(c,[e,{x:x+Math.cos(a)*68,y:y+Math.sin(a)*68}],'#e7ac7d85',1)}}}
+ if(e.shield){const color=e.shield==='storm'?'#ffbf8f':e.shield==='seals'?'#a1f0f7':'#d6c3ff';glow(x,y-38,77,color+'45');c.strokeStyle=color;c.lineWidth=2.5;c.beginPath();c.ellipse(x,y-43,45,63,0,0,Math.PI*2);c.stroke();c.font='bold 11px system-ui';c.textAlign='center';c.fillStyle=color;c.fillText('INVINCIBLE',x,y-114)}
+ else drawEnemyLabel(e,x,y-110,68);
 }
 
 // Character creation and co-operative play. The host owns the authoritative world.
@@ -1012,20 +1175,35 @@ function remoteAction(a,m){
   if(!state.owned.includes(w.id)){if(!nearbyActor(a,shop)||w.loot||worldStage<(w.stage||1)||state.coins<w.cost)return;state.coins-=w.cost;state.owned.push(w.id)}a.equipped=w.id;return
  }
  if(m.action==='buyPotion'){if(nearbyActor(a,shop)&&state.coins>=POTION_PRICE&&a.potions<MAX_POTIONS){state.coins-=POTION_PRICE;addPotions(a,1)}return}
+ if(m.action==='cleanseSeal'){cleanseSeal(a,m.value);return}
  if(m.action!=='interact')return;
  const p=places.find(p=>(p.id||p.type)===m.value);if(!nearbyActor(a,p))return;
  if(p.type==='relic'&&!state.lit.includes(p.id)){state.lit.push(p.id);state.totalLanterns++;gainXP(25*worldStage);onlineNotice(a.character.name+' awakened '+p.name+'.')}
  else if(p.type==='cache'&&!state.found.includes(p.id)){state.found.push(p.id);state.totalKeepsakes++;gainXP(12);onlineNotice(a.character.name+' discovered '+p.name+'.')}
  else if(p.type==='crate'&&!state.opened.includes(p.id)){state.opened.push(p.id);state.totalCrates++;state.coins+=p.coins;addPotions(a,p.potions);const runeFound=discoverRune(p.rune);gainXP(18*worldStage);if(p.weapon&&!state.owned.includes(p.weapon))state.owned.push(p.weapon);onlineNotice(a.character.name+' opened '+p.name+(runeFound?' · New rune available in Progress!':' · party loot collected.'))}
- else if(p.type==='sanctuary'&&!state.bossActive&&!state.bossDefeated&&state.lit.length===relics.length){activateBoss();a.hp=Math.min(maxHp(a),a.hp+Math.ceil(maxHp(a)*.3));onlineNotice(chapter().guardian+' has awakened!')}
+ else if(p.type==='sanctuary'&&!state.bossActive&&!state.bossDefeated&&state.lit.length===relics.length){activateBoss()}
  updateHud();updateCombatHud()
 }
 const roundNet=n=>Math.round(n*10)/10;
 function actorPacket(a,local=false){return {id:local?'host':a.id,character:local?character:a.character,x:roundNet(a.x),y:roundNet(a.y),dir:a.dir,walk:roundNet(a.walk),moving:a.moving,hp:roundNet(local?state.hp:a.hp),equipped:local?state.equipped:a.equipped,build:local?state.build:a.build,potions:local?state.potions:a.potions,stamina:roundNet(local?stamina:a.stamina),hurt:roundNet(local?hurtCooldown:a.hurt),poison:roundNet(local?poisonTimer:a.poison)}}
+function enemyPacket(e){return [roundNet(e.x),roundNet(e.y),roundNet(e.hp),roundNet(e.windup),roundNet(e.flash),e.dir,e.active?1:0,roundNet(e.move),e.phase||0,e.pattern||0,e.attackType||'',roundNet(e.targetX||0),roundNet(e.targetY||0),e.stats.level]}
+function encounterPacket(){return boss&&state.bossActive?{body:enemyPacket(boss),partySize:boss.partySize,life:boss.life,shield:boss.shield,seals:boss.seals,zones:boss.zones,stormTime:Math.ceil(boss.stormTime*10)/10,wards:enemies.filter(q=>q.ward).map(q=>({kind:q.kind,slot:q.slot,homeX:q.homeX,homeY:q.homeY,body:enemyPacket(q)}))}:null}
+function applyEnemyPacket(e,v){
+ if(!Array.isArray(v)||v.length<14)return;
+ [e.x,e.y,e.hp,e.windup,e.flash,e.dir,e.active,e.move,e.phase,e.pattern,e.attackType,e.targetX,e.targetY]=v;e.active=!!e.active;
+ if(!e.ward&&e.kind!=='boss'&&Number.isInteger(v[13])&&v[13]!==e.stats.level){e.stats=enemyStats(e.kind,e,v[13]);e.maxHp=e.stats.hp}
+}
+function applyEncounter(packet){
+ enemies=enemies.filter(q=>!q.ward&&q.kind!=='boss');boss=null;
+ if(!state.bossActive||!packet||!Array.isArray(packet.body))return;
+ boss=makeBoss(packet.partySize);boss.life=clamp(Math.floor(packet.life)||1,1,boss.lives);boss.shield=packet.shield===boss.mode?packet.shield:'';boss.seals=Array.isArray(packet.seals)?packet.seals:[];boss.zones=Array.isArray(packet.zones)?packet.zones:[];boss.stormTime=Number.isFinite(packet.stormTime)?packet.stormTime:0;
+ applyEnemyPacket(boss,packet.body);enemies.push(boss);
+ if(boss.shield==='wards'&&Array.isArray(packet.wards))for(const q of packet.wards.slice(0,8)){if(!enemyKinds[q.kind]||q.kind==='boss'||!Array.isArray(q.body))continue;const ward=makeWard(boss,{x:q.homeX,y:q.homeY},q.kind,q.body[13],q.slot);applyEnemyPacket(ward,q.body);enemies.push(ward)}
+}
 function snapshot(){
  // Compact enemy tuples use deterministic spawn order; the clients never simulate world authority.
  return {type:'snapshot',seq:++mp.seq,world:{...state,x:player.x,y:player.y},actors:[actorPacket(player,true),...[...mp.members.values()].map(a=>actorPacket(a))],
- enemies:enemies.map(e=>[roundNet(e.x),roundNet(e.y),roundNet(e.hp),roundNet(e.windup),roundNet(e.flash),e.dir,e.active?1:0,roundNet(e.move),e.phase||0,e.pattern||0,e.attackType||'',roundNet(e.targetX||0),roundNet(e.targetY||0),e.stats.level]),
+ enemies:enemies.filter(e=>e.kind!=='boss'&&!e.ward).map(enemyPacket),encounter:encounterPacket(),
  shots:projectiles.map(({pierced,...p})=>p),fx:effects.slice(-35)}
 }
 function sendSnapshots(dt){if(!hostActive())return;mp.sendTimer+=dt;if(mp.sendTimer<.167)return;mp.sendTimer=0;if(!mp.members.size)return;
@@ -1043,8 +1221,9 @@ function applySnapshot(m){
  Object.assign(state,m.world,{x:mine.x,y:mine.y,hp:mine.hp,equipped:mine.equipped,build:cleanBuild(mine.build,Math.min(MAX_RANK,1+Math.floor(Math.sqrt(m.world.xp/45))),m.world.runeDiscoveries||[]),potions:numberOr(mine.potions,3,MAX_POTIONS)});
  if(changed||!Number.isFinite(player.visualX)||dist(player,mine)>160){player.visualX=mine.x;player.visualY=mine.y}Object.assign(player,{x:mine.x,y:mine.y,dir:mine.dir,walk:mine.walk,moving:mine.moving});stamina=mine.stamina;hurtCooldown=mine.hurt;poisonTimer=mine.poison;
  const previous=mp.remote;mp.remote=m.actors.filter(a=>a.id!==mp.self).map(a=>{const before=previous.find(p=>p.id===a.id);return {...a,character:cleanCharacter(a.character),visualX:!changed&&before&&dist(a,before)<160?before.visualX:a.x,visualY:!changed&&before&&dist(a,before)<160?before.visualY:a.y}});
- if(m.enemies.length>enemies.length&&!boss)spawnBoss();
- m.enemies.forEach((v,i)=>{const e=enemies[i];if(!e||!Array.isArray(v))return;[e.x,e.y,e.hp,e.windup,e.flash,e.dir,e.active,e.move,e.phase,e.pattern,e.attackType,e.targetX,e.targetY]=v;e.active=!!e.active;if(e.kind!=='boss'&&Number.isInteger(v[13])&&v[13]!==e.stats.level){e.stats=enemyStats(e.kind,e,v[13]);e.maxHp=e.stats.hp}});
+ enemies=enemies.filter(e=>e.kind!=='boss'&&!e.ward);
+ m.enemies.forEach((v,i)=>{if(enemies[i])applyEnemyPacket(enemies[i],v)});
+ applyEncounter(m.encounter);
  projectiles=Array.isArray(m.shots)?m.shots:[];effects=Array.isArray(m.fx)?m.fx:[];
  const newObjective=[state.lit.length,state.found.length,state.opened.length,state.bossActive,state.bossDefeated,state.win,percent()].join('/');
  if(changed||oldObjective!==newObjective)updateHud();else updateCombatHud();

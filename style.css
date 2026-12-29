@@ -89,3 +89,9 @@
 @media(max-width:680px){.skill-tree{grid-template-columns:1fr}.skill-branch{padding:10px}.skill-node p{min-height:0}.skill-node{padding:12px}.skill-node .weapon-action{font-size:12px}.progression-summary strong{font-size:20px}.rune-slot{min-height:110px}.rune-slot h4{font-size:12px}.rune-slot p{font-size:10px}.rune-discovery{padding:11px}.toolbar{max-width:118px}}
 
 @media(max-width:350px){.objective,.combat-hud{width:172px}.progression-summary span{font-size:10px}}
+
+/* Guardian encounter: visible remaining lives and distinct phase instructions. */
+.boss-tracks{display:flex;gap:4px;margin-top:8px}.boss-life{flex:1;min-width:0;height:9px;overflow:hidden;border-radius:3px;background:#503b41;border:1px solid #c6937e55}.boss-life>div{height:100%;width:100%;background:linear-gradient(90deg,#c46761,#f0ab81);transition:width .14s}.boss-status{margin-top:7px;color:#e5c4aa;text-align:center;font:600 11px/1.35 system-ui}.boss-hud.shielded{border-color:#b9daf2;background:#192b39ec}.boss-hud.shielded .boss-heading,.boss-hud.shielded #bossHP,.boss-hud.shielded .boss-status{color:#c3eaf8}.boss-hud.shielded .boss-life>div{background:linear-gradient(90deg,#577e9c,#9bd1e7)}.boss-hud.shielded .boss-life{background:#324653;border-color:#94c8ed55}
+@media(max-width:680px){.boss-status{font-size:10px}.boss-life{height:7px}.boss-tracks{margin-top:5px}}
+@media(max-width:680px) and (orientation:portrait){#bossHud:not([hidden])~#near{bottom:274px}}
+@media(min-width:651px) and (min-height:501px){#partyHud:not([hidden])~.boss-hud{top:64px}}

@@ -1,5 +1,5 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
-const src=fs.readFileSync(path.join(__dirname,'..','game.js'),'utf8').replace("setMode('title');requestAnimationFrame(tick);","setMode('title');globalThis.test={showMultiplayer,showCustomization,connectLobby,leaveMultiplayer,showLobby,handleMessage,remoteAction,updateRemotePlayers,sendSnapshots,snapshot,applySnapshot,updateCombat,damageActor,remoteAttack,partySpawn,start,newState,readSave,save,tick,keys,cleanCharacter,interact,buyOrEquip,showInventory,activateBoss,hitEnemy,nextChapter,closePanel,drawMap,render,hostActive,guestActive,getMode:()=>mode,getMP:()=>mp,getState:()=>state,getPlayer:()=>player,getEnemies:()=>enemies,getBoss:()=>boss,getPlaces:()=>places,getCharacter:()=>character,getCrates:()=>crates,getRelics:()=>relics,getShop:()=>shop,getSanctuary:()=>sanctuary,maxHp,gainXP,changeBuild,showProgression,enemyXP,resetEnemy,damageValue,skillPoints,world:()=>worldStage};requestAnimationFrame(tick);");
+const src=fs.readFileSync(path.join(__dirname,'..','game.js'),'utf8').replace("setMode('title');requestAnimationFrame(tick);","setMode('title');globalThis.test={showMultiplayer,showCustomization,connectLobby,leaveMultiplayer,showLobby,handleMessage,remoteAction,updateRemotePlayers,sendSnapshots,snapshot,applySnapshot,updateCombat,damageActor,remoteAttack,partySpawn,start,newState,readSave,save,tick,keys,cleanCharacter,interact,buyOrEquip,showInventory,activateBoss,hitEnemy,nextChapter,closePanel,drawMap,render,hostActive,guestActive,getMode:()=>mode,getMP:()=>mp,getState:()=>state,getPlayer:()=>player,getEnemies:()=>enemies,getBoss:()=>boss,getPlaces:()=>places,getCharacter:()=>character,getCrates:()=>crates,getRelics:()=>relics,getShop:()=>shop,getSanctuary:()=>sanctuary,maxHp,gainXP,updateBoss,remainingObjective,arenaSites,changeBuild,showProgression,enemyXP,resetEnemy,damageValue,skillPoints,world:()=>worldStage};requestAnimationFrame(tick);");
 let now=1000,nextId=0;const queue=[],rooms=new Map();
 const flush=()=>{let n=0;while(queue.length){if(++n>3000)throw Error('message loop');queue.shift()()}};
 function network(){
@@ -50,10 +50,37 @@ for(let stage=1;stage<=3;stage++){
   h.sendSnapshots(1);flush();assert.equal(g.getState().build.runes.length,3);assert.equal(g.getState().build.skills.might,1);assert.equal(g.maxHp(),h.maxHp(a));
  }
  if(stage===2){now+=200;h.remoteAction(a,{action:'rune',value:{id:'tide'}});assert(!a.build.runes.includes('tide'));now+=200;h.remoteAction(a,{action:'rune',value:{id:'tide',replace:'oak'}});assert(a.build.runes.includes('tide'));assert(!a.build.runes.includes('oak'));assert.equal(a.build.runes.length,3)}
- a.x=h.getShop().x;a.y=h.getShop().y;now+=200;let cash=h.getState().coins;h.remoteAction(a,{action:'buyPotion'});assert.equal(h.getState().coins,cash);assert.equal(a.potions,5);now+=200;h.remoteAction(a,{action:'equip',value:'iron'});assert.equal(a.equipped,'iron');assert.equal(h.getState().equipped,'blade');
+ a.x=h.getShop().x;a.y=h.getShop().y;now+=200;let cash=h.getState().coins;h.remoteAction(a,{action:'buyPotion'});assert.equal(h.getState().coins,cash);assert.equal(a.potions,5);now+=200;const beforePrice=h.getState().coins;h.remoteAction(a,{action:'equip',value:'iron'});if(beforePrice<350&&!h.getState().owned.includes('iron'))assert.equal(h.getState().coins,beforePrice);
+ const weapon=stage===1?'dagger':stage===2?'emberlance':'iron';now+=200;h.remoteAction(a,{action:'equip',value:weapon});assert.equal(a.equipped,weapon);assert.equal(h.getState().equipped,'blade');
  a.x=h.getSanctuary().x;a.y=h.getSanctuary().y;now+=200;h.remoteAction(a,{action:'interact',value:'sanctuary'});assert(h.getState().bossActive);h.sendSnapshots(1);flush();assert(g.getState().bossActive);assert.equal(g.getBoss().hp,h.getBoss().hp);
  let boss=h.getBoss();a.x=boss.x;a.y=boss.y+30;a.hurt=0;const hp=a.hp;h.damageActor(a,15);assert.equal(a.hp,hp-15);assert.equal(h.getState().hp,h.maxHp());now+=200;h.remoteAction(a,{action:'potion'});assert(a.hp>hp-15);assert.equal(a.potions,4);assert(h.getState().potions<=5);h.remoteAction(a,{action:'dash'});assert(a.stamina<100);a.dash=0;
- let count=0;while(boss.hp>0){a.cd=0;h.remoteAttack(a);if(++count>100)throw Error('boss failed to die')};
+ assert.equal(boss.partySize,2);assert.equal(g.getBoss().maxHp,boss.maxHp);assert.equal(boss.maxHp,Math.round([480,1150,3900][stage-1]*1.4));
+ let count=0,waves=0;const startCoins=h.getState().coins,startXP=h.getState().xp;
+ while(!h.getState().bossDefeated){
+  if(!boss.shield){a.x=boss.x;a.y=boss.y+30;a.cd=0;h.remoteAttack(a);if(++count>500)throw Error('boss failed to die')}
+  else {
+   waves++;const hp=boss.hp,shield=boss.shield;assert(!h.hitEnemy(boss,99999,0));assert.equal(boss.hp,hp);assert.equal(h.getState().coins,startCoins);assert.equal(h.getState().xp,startXP);
+   h.sendSnapshots(1);flush();assert.equal(g.getBoss().shield,shield);assert.equal(g.getBoss().hp,hp);assert.equal(g.getBoss().life,boss.life);assert.equal(g.remainingObjective(g.getBoss()),h.remainingObjective(boss));g.render(2);
+   if(shield==='wards'){
+    const wards=h.getEnemies().filter(q=>q.ward&&q.hp>0);assert.equal(g.getEnemies().filter(q=>q.ward&&q.hp>0).length,wards.length);for(const q of wards){const copy=g.getEnemies().find(w=>w.ward&&w.slot===q.slot);assert.equal(copy.maxHp,q.maxHp);assert.equal(copy.stats.level,q.stats.level)}
+    if(waves===1){const extra=makeClient();extra.t.connectLobby(false,'ABCDEFGHJK');flush();assert(extra.t.guestActive());assert.equal(extra.t.getBoss().shield,'wards');assert.equal(extra.t.getBoss().partySize,2);assert.equal(extra.t.remainingObjective(extra.t.getBoss()),wards.length);extra.t.leaveMultiplayer();flush()}
+    for(const q of wards){a.x=q.x;a.y=q.y+18;let swings=0;while(q.hp>0){a.cd=0;h.remoteAttack(a);if(++swings>40)throw Error('ward failed')}}
+   }else if(shield==='seals'){
+    assert.equal(g.getBoss().seals.length,3);const seals=[...boss.seals];
+    a.x=h.getShop().x;a.y=h.getShop().y;now+=200;h.remoteAction(a,{action:'cleanseSeal',value:seals[0].id});assert(!seals[0].done);
+    for(const q of seals){a.x=q.x;a.y=q.y;now+=200;h.remoteAction(a,{action:'cleanseSeal',value:q.id});assert(q.done)}
+   }else{
+    const before=boss.stormTime;a.x=h.getSanctuary().x+205;a.y=h.getSanctuary().y;h.updateBoss(boss,.05);assert.equal(boss.stormTime,before);
+    a.x=h.getSanctuary().x;a.y=h.getSanctuary().y+70;a.hp=h.maxHp(a);
+    for(let i=0;i<400&&boss.shield;i++){
+     if(boss.windup>0&&boss.zones.length){const safe=h.arenaSites(6).find(q=>boss.zones.every(z=>Math.hypot(q.x-z.x,q.y-z.y)>z.r+5));if(safe){a.x=safe.x;a.y=safe.y}}
+     h.updateBoss(boss,.05)
+    }
+   }
+   assert(!boss.shield);h.sendSnapshots(1);flush();assert.equal(g.getBoss().shield,'');assert(!g.getEnemies().some(q=>q.ward));assert.equal(g.getBoss().hp,boss.hp)
+  }
+ }
+ assert.equal(waves,stage===2?1:2);assert.equal(h.getState().coins,startCoins+boss.stats.reward);assert.equal(h.getState().xp,startXP+boss.stats.xp);
  assert(h.getState().bossDefeated);h.sendSnapshots(1);flush();assert(g.getState().bossDefeated);
  if(stage<3){assert(h.nextChapter());h.sendSnapshots(1);flush();assert.equal(g.world(),stage+1);assert.equal(g.getState().lit.length,0);assert.equal(g.getState().opened.length,0);h.closePanel();g.closePanel();}
  else{assert(h.getState().win);assert(g.getState().win);assert.equal(g.getMode(),'victory');assert.equal(g.getState().totalCrates,24);assert.equal(g.getState().totalLanterns,14)}
