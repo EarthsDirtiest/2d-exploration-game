@@ -48,9 +48,9 @@ function encounterSave(stage){
  const s=t.newState();s.seed=556677;s.introSeen=true;s.scene='d'+stage;s.level=stage;s.x=78*24;s.y=29*24+35;
  s.abilities=['resonance'];s.coins=75;s.owned=['blade','iron'];s.equipped='iron';s.potions=3;
  for(let i=1;i<stage;i++){s.defeated.push(i);s.lit.push('lantern-'+i);s.abilities.push(t.CHAPTERS[i-1].ability);s.gates.push(t.GATES[i-1].id);solved(s,'o'+i);solved(s,'d'+i)}
- if(stage<4)solved(s,'o'+stage);solved(s,'d'+stage);return s;
+ solved(s,'o'+stage);solved(s,'d'+stage);return s;
 }
-for(let stage=1;stage<=4;stage++){
+for(let stage=1;stage<=7;stage++){
  t.start(encounterSave(stage));assert.equal(t.getScene(),'d'+stage);assert.equal(t.getMode(),'play');
  frame();t.interact();assert.equal(get('panelTitle').textContent,t.CHAPTERS[stage-1].guardian);
  // Reproduce the real report: click Challenge guardian and run the next requested RAF.
@@ -64,10 +64,10 @@ for(let stage=1;stage<=4;stage++){
  b.cooldown=0;for(let i=0;i<24;i++)frame();
  assert.match(b.stats.color,/^#[0-9a-f]{6}$/i,'Boss requires a valid RGB color');assert.equal(b.stats.color,t.CHAPTERS[stage-1].color);
  // Render real shield phases; they use distinct Canvas paths and effects.
- if(stage<4){t.hitEnemy(b,b.maxHp,0);assert(b.shield);frame();
-  if(stage===1){assert(t.getEnemies().some(e=>e.ward));for(const e of t.getEnemies().filter(e=>e.ward))t.hitEnemy(e,e.maxHp,0)}
-  if(stage===2){for(const q of [...b.seals]){Object.assign(hero,{x:q.x,y:q.y});assert(t.cleanseSeal(hero,q.id))}}
-  if(stage===3){b.stormTime=.01;Object.assign(hero,{x:b.homeX,y:b.homeY+45});t.updateBoss(b,.05)}
+ if(stage<7){t.hitEnemy(b,b.maxHp,0);assert(b.shield);frame();
+  if(b.mode==='wards'){assert(t.getEnemies().some(e=>e.ward));for(const e of t.getEnemies().filter(e=>e.ward))t.hitEnemy(e,e.maxHp,0)}
+  if(b.mode==='seals'){for(const q of [...b.seals]){Object.assign(hero,{x:q.x,y:q.y});assert(t.cleanseSeal(hero,q.id))}}
+  if(b.mode==='storm'){b.stormTime=.01;Object.assign(hero,{x:b.homeX,y:b.homeY+45});t.updateBoss(b,.05)}
   assert(!b.shield);frame();
  }else{assert(b.brazier);Object.assign(hero,{x:b.brazier.x,y:b.brazier.y});assert(t.kindleEclipse(b.brazier));frame()}
  // A save created while the game was frozen must resume the active boss at full health.
@@ -77,4 +77,4 @@ for(let stage=1;stage<=4;stage++){
  frame();assert(labels.some(label=>label.includes(b.stats.name)||label==='INVINCIBLE'));
  console.log('PASS',t.CHAPTERS[stage-1].guardian,'activation, rendering, movement, attacks, shield, saved-fight recovery');
 }
-console.log('PASS all four boss rooms with '+(native?'native Canvas rendering':'strict gradient validation'));
+console.log('PASS all seven boss rooms with '+(native?'native Canvas rendering':'strict gradient validation'));

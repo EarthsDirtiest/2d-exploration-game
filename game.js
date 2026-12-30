@@ -2,8 +2,8 @@
 (() => {
 const $=id=>document.getElementById(id);
 const canvas=$('world'),c=canvas.getContext('2d',{alpha:false}),mini=$('minimap').getContext('2d');
-const TILE=24,COLS=156,ROWS=110,W=COLS*TILE,H=ROWS*TILE,FOG=6,FW=Math.ceil(COLS/FOG),FH=Math.ceil(ROWS/FOG);
-const SAVE='lantern-wilds-campaign-v2', CHARACTER_SAVE='lantern-wilds-character-v1';
+const TILE=24,COLS=300,ROWS=240,W=COLS*TILE,H=ROWS*TILE,FOG=6,FW=Math.ceil(COLS/FOG),FH=Math.ceil(ROWS/FOG);
+const SAVE='lantern-wilds-campaign-v3', PREVIOUS_SAVE='lantern-wilds-campaign-v2', CHARACTER_SAVE='lantern-wilds-character-v1';
 const APPEARANCE={
  skin:[['Sand','#ddba91'],['Peach','#f2c8a9'],['Olive','#b78e62'],['Copper','#946342'],['Deep','#684734']],
  coat:[['Moss','#587b7a'],['Crimson','#a45252'],['Ocean','#476d9e'],['Plum','#7964a2'],['Gold','#ae873f'],['Charcoal','#515b61'],['Rose','#bb779a'],['Pine','#476b43']],
@@ -27,7 +27,7 @@ const sanctuary={...point(54,67),name:'The Heart of Veil',type:'sanctuary'};
 const shop={x:camp.x-98,y:camp.y+22,name:'The Iron Lantern',type:'shop'};
 const fortune={x:camp.x+98,y:camp.y+22,name:'Fortune’s Hollow',type:'fortune'};
 const SAFE_RADIUS=175,MAX_POTIONS=5,POTION_PRICE=75,MAX_RANK=30,RUNE_LIMIT=3,PROTOCOL=8;
-const ENEMY_CAPS=[5,15,30,30];
+const ENEMY_CAPS=[5,12,18,23,26,30,30], REGION_COUNT=7, LANTERN_COUNT=6;
 const SKILL_BRANCHES=[
  {name:'Vanguard',icon:'⚔',color:'#e4ae7c',nodes:[
   {id:'might',name:'Steel Resolve',desc:'+5% weapon damage per rank',max:3,stat:'damage',value:.05},
@@ -96,25 +96,69 @@ function attackTime(w,a){return w.cooldown/(1+bonus('attack',a))}
 function damageTaken(amount,a){return Math.max(1,Math.round(amount*(1-Math.min(.65,bonus('defense',a)))))}
 
 const CHAPTERS=[
- {name:'Hearthwood',subtitle:'I · THE ROOTKEEPER',dungeon:'Rootbound Sanctum',lantern:'The Verdant Lantern',color:'#b8d78e',ability:'stonecall',treasure:'dagger',guardian:'The Hollow Warden',bossHp:700,bossDamage:34,bossLives:3,bossMode:'wards',bossReward:350,bossXP:350,bossHint:'Three lives. Defeat the summoned Oathguards whenever its ward shield rises.',story:'The forest keeps the first flame beneath its roots. The missing keepers left their songs in the stones.',victory:'The Warden returns the stone-song to you. The roots part before the Verdant Lantern.'},
- {name:'Drowned Vale',subtitle:'II · THE LOST TIDE',dungeon:'Sunken Archive',lantern:'The Tidal Lantern',color:'#8de1e0',ability:'tideweave',treasure:'emberlance',guardian:'The Tidebound Oracle',bossHp:1550,bossDamage:43,bossLives:2,bossMode:'seals',bossReward:850,bossXP:620,bossHint:'Two lives. Between them, cleanse all three tidal seals with Interact while dodging its volleys.',story:'The old ferrymen preserved their city in an archive below the floodwaters. Its lantern still remembers the way.',victory:'The Oracle releases the tide-song. You can now turn the old floodworks and walk the paths beyond.'},
- {name:'Crown of Ash',subtitle:'III · THE BROKEN OATH',dungeon:'Glassfire Citadel',lantern:'The Ember Lantern',color:'#ffad80',ability:'flameward',treasure:'starbow',guardian:'The Ashen King',bossHp:5200,bossDamage:54,bossLives:1,bossMode:'storm',bossReward:1750,bossXP:1050,bossHint:'At two-thirds and one-third health, survive the 12- and 16-second firestorms inside the arena. Dodge the meteor markers.',story:'The king tried to protect his subjects by keeping every flame. The stolen light turned his palace to glass.',victory:'The King surrenders the last keeper’s art. The final flame reveals the road to the eclipse.'},
- {name:'Eclipse Heights',subtitle:'IV · THE LAST DAWN',dungeon:'Eclipse Spire',color:'#d6c6ff',guardian:'The Eclipse Harbinger',bossHp:6300,bossDamage:51,bossLives:1,bossMode:'eclipse',bossReward:2500,bossXP:1400,bossHint:'The Harbinger hides behind an eclipse shield. Find the glowing brazier and use Flameward with Interact to expose it for 14 seconds. Repeat while evading the sweeping beams and nova attacks.',story:'The three flames have revealed the being that stole the dawn. Carry their light into the spire and break the eclipse.',victory:'Light returns to the whole continent. The forest sings, the rivers shine and the ashen orchards bloom. The keepers’ oath is yours to carry.'}
+ {name:'Verdant Reach',subtitle:'I · THE ROOTKEEPER',dungeon:'Rootbound Sanctum',lantern:'The Verdant Lantern',color:'#b8d78e',ability:'stonecall',treasure:'dagger',guardian:'The Hollow Warden',bossHp:700,bossDamage:34,bossLives:3,bossMode:'wards',bossReward:350,bossXP:350,bossHint:'Three lives. Defeat the summoned Oathguards whenever its ward shield rises.',story:'The meadows keep the first flame beneath an ancient shrine. The missing keepers left their songs in the stones.',victory:'The Warden returns the stone-song to you. The roots part before the Verdant Lantern.'},
+ {name:'Hollowmarsh',subtitle:'II · THE LOST TIDE',dungeon:'Sunken Archive',lantern:'The Tidal Lantern',color:'#8de1e0',ability:'tideweave',treasure:'emberlance',guardian:'The Tidebound Oracle',bossHp:1550,bossDamage:43,bossLives:2,bossMode:'seals',bossReward:850,bossXP:620,bossHint:'Two lives. Between them, cleanse all three tidal seals with Interact while dodging its volleys.',story:'The old ferrymen preserved their city in an archive below the floodwaters. Its lantern still remembers the way.',victory:'The Oracle releases the tide-song. You can now turn the old floodworks and walk the paths beyond.'},
+ {name:'Ashlands',subtitle:'III · THE BROKEN OATH',dungeon:'Glassfire Citadel',lantern:'The Ember Lantern',color:'#ffad80',ability:'flameward',treasure:'starbow',guardian:'The Ashen King',bossHp:5200,bossDamage:54,bossLives:1,bossMode:'storm',bossReward:1750,bossXP:1050,bossHint:'At two-thirds and one-third health, survive the 12- and 16-second firestorms inside the arena. Dodge the meteor markers.',story:'The king tried to protect his subjects by keeping every flame. The stolen light turned his palace to glass.',victory:'The King surrenders Flameward. The glassfire road to Sunscar is safe again.'},
+ {name:'Sunscar',subtitle:'IV · THE GOLDEN LABYRINTH',dungeon:'Palace of Mirrors',lantern:'The Solar Lantern',color:'#f4cf77',ability:'sunbind',treasure:'dunefang',guardian:'The Gilded Mirage',bossHp:3400,bossDamage:56,bossLives:2,bossMode:'wards',bossStyle:'mirage',bossReward:2200,bossXP:1250,bossHint:'Two lives. Destroy the mirror sentries that anchor its barrier. When the guardian is exposed, dodge the sweeping sand beams and aimed volleys.',story:'The sunken palace holds the light of a thousand false reflections. Only the true sun can open its gate.',victory:'The false king dissolves into sand. Sunbind reveals the hidden road into the ice.'},
+ {name:'Frostveil',subtitle:'V · THE FROZEN OATH',dungeon:'Glacier Cathedral',lantern:'The Aurora Lantern',color:'#a9e3fa',ability:'frostsong',treasure:'glacier',guardian:'The Glacier Titan',bossHp:8200,bossDamage:63,bossLives:1,bossMode:'storm',bossStyle:'frost',bossReward:2800,bossXP:1500,bossHint:'At two-thirds and one-third health the titan becomes invincible. Survive its blizzard inside the ring; alternate between safe lanes and dodge falling ice.',story:'A cathedral lies under an eternal glacier. Its frozen bells remember the first winter.',victory:'The titan breaks into a thousand crystals. Frostsong wakes the ancient sap of Elderwood.'},
+ {name:'Elderwood',subtitle:'VI · THE ANCIENT HEART',dungeon:'Heartroot Labyrinth',lantern:'The Heartroot Lantern',color:'#c7ef93',ability:'rootlight',treasure:'rootblade',guardian:'The Briar Sovereign',bossHp:5400,bossDamage:70,bossLives:2,bossMode:'seals',bossStyle:'roots',bossReward:3600,bossXP:1800,bossHint:'Two lives. Root anchors protect the sovereign between lives. Cleanse every anchor while dodging thorn lines, seed projectiles and sweeping roots.',story:'The living forest remembers all six keepers. Its sovereign guards the last living root of the dawn.',victory:'The living crown bows. Rootlight opens the mountain path and the final seal.'},
+ {name:'Mount Eclipse',subtitle:'VII · THE LAST DAWN',dungeon:'Eclipse Spire',treasure:'dawnedge',color:'#d6c6ff',guardian:'The Eclipse Harbinger',bossHp:12500,bossDamage:76,bossLives:1,bossMode:'eclipse',bossReward:5000,bossXP:2500,bossHint:'The Harbinger hides behind an eclipse shield. Find the glowing brazier and use Flameward with Interact to expose it for 14 seconds. Repeat while evading the sweeping beams and nova attacks.',story:'The six flames have revealed the being that stole the dawn. Carry their light into the spire and break the eclipse.',victory:'Light returns to the whole continent. The forest sings, the rivers shine and the ashen orchards bloom. The keepers’ oath is yours to carry.'}
 ];
-const ABILITIES={resonance:{name:'Resonance',desc:'Ring ancient songstones. Learn it from the keeper in Hearthwood.'},stonecall:{name:'Stonecall',desc:'Move ancient stone mechanisms and clear the rock barrier to Drowned Vale.'},tideweave:{name:'Tideweave',desc:'Control waterways and water-powered mirrors. Opens the flooded passage into Crown of Ash.'},flameward:{name:'Flameward',desc:'Extinguish cursed flames and kindle the braziers of Eclipse Spire.'}};
+const ABILITIES={resonance:{name:'Resonance',desc:'Ring ancient songstones. Learn it from Keeper Sable in Verdant Reach.'},stonecall:{name:'Stonecall',desc:'Move ancient stone mechanisms and open the causeway to Hollowmarsh.'},tideweave:{name:'Tideweave',desc:'Control waterways and water-powered mirrors. Opens the flooded passage into Ashlands.'},flameward:{name:'Flameward',desc:'Extinguish cursed flames, open the Sunscar gate and kindle eclipse braziers.'},sunbind:{name:'Sunbind',desc:'Align solar dials and open the frozen pass into Frostveil.'},frostsong:{name:'Frostsong',desc:'Awaken frozen bells and restore the passage to Elderwood.'},rootlight:{name:'Rootlight',desc:'Awaken the six mountain seals and open the summit path.'}};
+const CENTER=[150,120], WORLD_RX=1.30, WORLD_R=110, MOUNTAIN_R=36;
+const ANGLES=[180,120,60,0,-60,-120], RADII=[43,55,67,79,92,105], OFFSETS=[-24,-14,-5,5,14,24];
+function polar(r,a){const v=a*Math.PI/180;return [+(CENTER[0]+Math.cos(v)*r*WORLD_RX).toFixed(2),+(CENTER[1]+Math.sin(v)*r).toFixed(2)]}
+function polarInfo(tx,ty){const dx=(tx-CENTER[0])/WORLD_RX,dy=ty-CENTER[1];return {r:Math.hypot(dx,dy),a:Math.atan2(dy,dx)*180/Math.PI}}
+function regionForAngle(a){return [4,3,2,1,6,5][(Math.round(a/60)+6)%6]}
+function nodeAt(stage,row,col){return polar(RADII[row],ANGLES[stage-1]+OFFSETS[col])}
 const REGION_LAYOUT=[
- {camp:[18,55],portal:[39,23],kinds:['moss','stalker','stone'],bounds:[5,5,49,105]},
- {camp:[68,77],portal:[88,32],kinds:['wraith','venom','tidecrab'],bounds:[53,5,101,105]},
- {camp:[121,83],portal:[143,52],kinds:['cinderhound','ashmage','sentinel'],bounds:[105,36,151,105]},
- {camp:[119,18],portal:[141,14],kinds:['sentinel','ashmage','wraith'],bounds:[105,5,151,31]}
+ {kinds:['moss','stalker','stone'],camp:nodeAt(1,2,2),portal:nodeAt(1,5,3)},
+ {kinds:['wraith','venom','tidecrab'],camp:nodeAt(2,2,2),portal:nodeAt(2,5,3)},
+ {kinds:['cinderhound','ashmage','sentinel'],camp:nodeAt(3,2,2),portal:nodeAt(3,5,3)},
+ {kinds:['scarab','sandseer','dunestalker'],camp:nodeAt(4,2,2),portal:nodeAt(4,5,3)},
+ {kinds:['iceprowler','frostwisp','icegolem'],camp:nodeAt(5,2,2),portal:nodeAt(5,5,3)},
+ {kinds:['thornbeast','spore','barkguard'],camp:nodeAt(6,2,2),portal:nodeAt(6,5,3)},
+ {kinds:['sentinel','ashmage','frostwisp','barkguard'],camp:polar(25,-120),portal:polar(3,0)}
 ];
-const GATES=[
- {id:'stonepass',name:'Stonefall Bridge',ability:'stonecall',stage:1,axis:'x',box:[49,51,53,61],at:[47.8,56]},
- {id:'tidepass',name:'Flooded Causeway',ability:'tideweave',stage:2,axis:'x',box:[101,75,105,85],at:[99.8,80]},
- {id:'eclipsepass',name:'Eclipse Gate',ability:'flameward',stage:3,axis:'y',box:[125,31,135,36],at:[130,37.2]}
+const START_XY=REGION_LAYOUT[0].camp;
+const gateDefs=[
+ ['stonepass','Stonefall Bridge','stonecall',1,150,79],
+ ['tidepass','Drowned Causeway','tideweave',2,90,79],
+ ['ashpass','Glassfire Pass','flameward',3,30,79],
+ ['sunpass','Sunscar Gate','sunbind',4,-30,79],
+ ['frostpass','Aurora Pass','frostsong',5,-90,79],
+ ['eclipsepass','Eclipse Gate','rootlight',6,-120,36.5],
+ ['rootpass','Old Root Shortcut','rootlight',6,-150,92]
 ];
+const GATES=gateDefs.map(([id,name,ability,stage,angle,r],i)=>{const center=polar(r,angle),from=i===5?nodeAt(6,0,2):i===6?nodeAt(6,4,0):nodeAt(stage,3,0),to=i===5?REGION_LAYOUT[6].camp:i===6?nodeAt(1,4,5):nodeAt(stage+1,3,5);const dx=from[0]-center[0],dy=from[1]-center[1],length=Math.hypot(dx,dy);return {id,name,ability,stage,axis:Math.abs(dx)>Math.abs(dy)?'x':'y',box:[center[0]-3.2,center[1]-3.2,center[0]+3.2,center[1]+3.2],at:[center[0]+dx/length*5.7,center[1]+dy/length*5.7],center,from,to}});
+
 const SONG=['Sun','Leaf','Moon'],SONG_ICONS=['☀','❧','☾'];
-const SIDE_QUESTS=[{name:'The lost promise',npc:'Woodcarver Neri',xy:[12,58],reward:220,story:'Two keepers left carved tokens in the forest. Find both keepsakes so I can remember their stories.'},{name:'Memories of the tide',npc:'Ferryman Ivo',xy:[74,78],reward:460,story:'Two fragments of the drowned kingdom lie off the roads. Bring their memories back to the camp.'},{name:'The last orchard',npc:'Gardener Asha',xy:[126,84],reward:700,story:'Two keepsakes escaped the fires. Search the ash fields and return their stories to the orchard.'}];
+const SIDE_QUESTS=[
+ {name:'The lost promise',npc:'Woodcarver Neri',reward:220,story:'Find the two carved tokens lost among the meadows.'},
+ {name:'Memories of the tide',npc:'Ferryman Ivo',reward:460,story:'Two fragments of the drowned kingdom lie off the roads. Bring their memories back.'},
+ {name:'The last orchard',npc:'Gardener Asha',reward:700,story:'Two keepsakes escaped the fires. Search the ash fields for their stories.'},
+ {name:'The caravan’s compass',npc:'Trader Samir',reward:950,story:'Find the two broken pieces of my compass in the dunes.'},
+ {name:'Songs beneath the ice',npc:'Bellkeeper Eira',reward:1200,story:'Two lost bell fragments are scattered through the glacier trails.'},
+ {name:'The memory of seeds',npc:'Botanist Rowan',reward:1500,story:'Find the two ancestral seeds hidden beyond the ancient trees.'}
+];
+const LANDMARKS=[
+ [['Old Windmill','mill'],['Wayfarer’s Grove','tree'],['Westwatch Tower','tower'],['Ruined Orchard','ruin'],['Meadow Fountain','well'],['Three Stone Circle','circle']],
+ [['Willow Ferry','well'],['The Drowned Bell','tower'],['Reedwatch','ruin'],['Blackwater Pool','well'],['Lost Jetty','ruin'],['Marsh Stone Circle','circle']],
+ [['Ember Chimney','tower'],['Ashen Foundry','ruin'],['Cinder Garden','circle'],['Basalt Obelisk','obelisk'],['The Cooling Basin','well'],['Burnt Watchtower','tower']],
+ [['Caravan Rest','well'],['Sun Pillar','obelisk'],['Lost Sandgate','ruin'],['Mirror Obelisk','obelisk'],['The Golden Oasis','well'],['Sunken Columns','circle']],
+ [['Iced Watchtower','tower'],['Frozen Bells','ruin'],['Crystal Garden','crystal'],['Glacier Arch','ruin'],['Aurora Pool','well'],['The White Monolith','obelisk']],
+ [['Mother Oak','tree'],['Rootweaver Shrine','ruin'],['Forest Crown','circle'],['Hanging Grove','tree'],['Old Keeper’s Tower','tower'],['Mossy Menhir','obelisk']],
+ [['Broken Summit Arch','ruin'],['Basalt Needle','obelisk'],['The Dawn Altar','circle']]
+];
+const LANDMARK_LORE=[
+ 'These ancient roads once joined all six provinces. The grass remembers the footsteps of the first wayfarers.',
+ 'The marsh swallowed the old causeways. Look for sunken stone and reed-covered crossings; paths loop back in unexpected ways.',
+ 'The furnaces have long gone quiet, though the ash still glows. The keepers marked safe routes with basalt stones.',
+ 'Travelers followed the shadow of these monuments before the eclipse. The sandstone trails twist around hidden courtyards.',
+ 'The keeper bells once guided caravans through whiteout storms. Frozen pillars now mark the winding paths.',
+ 'The trees grow around the stones as if guarding them. Follow the ancient roots; some paths circle back through the deep forest.',
+ 'At this height the six lanterns are only distant pinpricks. The winding mountain route leads to the last guardian.'
+];
 const PUZZLES={
  'o1':{stage:1,ability:'resonance',kind:'sequence',name:'Forest song',target:[1,0],labels:['Sun','Leaf'],hint:'The keeper’s song: Leaf before Sun.'},
  'd1':{stage:1,ability:'resonance',kind:'sequence',name:'Rootbound melody',target:[1,2,0,2,1],labels:SONG,hint:'Ring five stones in the order of the keeper’s day: the green leaf wakes, the moon rises, the sun shines at the heart of the song, the moon returns, and the leaf sleeps. A wrong tone resets the sequence.'},
@@ -122,14 +166,22 @@ const PUZZLES={
  'd2':{stage:2,ability:'stonecall',kind:'linked',name:'Linked pressure stones',target:[1,1,1,1],labels:['West','North','East','South'],links:[[0,1,3],[1,2],[2,3],[3]],hint:'Light all four pressure lamps at the same time. Each stone reverses the lamps linked to it (lit becomes dark, dark becomes lit). Study the connections below and choose your order.'},
  'o3':{stage:3,ability:'tideweave',kind:'sequence',name:'Glassfire sluices',target:[0,2,1],labels:['Inlet','Outlet','Filter'],hint:'Water must enter the basin, pass through the filter, and finally leave through the outlet. Operate all three valves in that order; a wrong valve empties the basin.'},
  'd3':{stage:3,ability:'tideweave',kind:'mirrors',name:'Prism aqueduct',target:[1,0,3,0],labels:['West mirror','Lower east mirror','Upper east mirror','Upper west mirror'],hint:'Guide the light from the southwest well through all four mirrors to the northwest receiver. Interact to rotate a mirror 90° clockwise. Follow the beam and arrows; a correctly aimed mirror sends light to the next mirror or receiver.'},
- 'd4':{stage:4,ability:'flameward',kind:'sequence',name:'Keeper’s braziers',target:[0,1,2,1,0],labels:['Verdant','Tidal','Ember'],hint:'Trace your journey forward through the three restored lanterns, then retrace it back to the first. Kindle five times, with the Ember at the turning point. A wrong flame breaks the oath.'}
+ 'o4':{stage:4,ability:'flameward',kind:'sequence',name:'Sundial procession',target:[0,2,1,3],labels:['Dawn','High sun','Morning','Dusk'],hint:'Touch the dials in the order of the sun: Dawn, Morning, High sun, Dusk. A wrong dial resets the procession.'},
+ 'd4':{stage:4,ability:'flameward',kind:'balance',name:'The four solar gears',target:[2,0,3,1],labels:['Dawn gear','Zenith gear','Dusk gear','Night gear'],links:[[0,1],[1,2],[2,3],[3]],hint:'Set the gears to 2, 0, 3, 1 respectively. Each turn advances the selected gear and the next linked gear by one (3 wraps to 0). Work from Dawn toward Night.'},
+ 'o5':{stage:5,ability:'sunbind',kind:'balance',name:'Frozen star compass',target:[1,3,2],labels:['North dial','East dial','West dial'],links:[[0,1],[1,2],[2]],hint:'Align North to 1, East to 3 and West to 2. Turning a dial also advances the linked dial. Work in that order; 3 wraps to 0.'},
+ 'd5':{stage:5,ability:'sunbind',kind:'linked',name:'Aurora circuit',target:[1,1,1,1,1],labels:['North crystal','East crystal','South crystal','West crystal','Heart crystal'],links:[[0,1,3],[1,2],[2,3,4],[3,4],[4]],hint:'Light all five crystals at once. Each touch toggles the listed linked crystals. Work in the displayed order, lighting only a crystal that is currently dark.'},
+ 'o6':{stage:6,ability:'frostsong',kind:'sequence',name:'The seasonal wheel',target:[1,3,2,0],labels:['Winter','Spring','Autumn','Summer'],hint:'Awaken the forest in the order of the seasons: Spring, Summer, Autumn, Winter.'},
+ 'd6':{stage:6,ability:'frostsong',kind:'sequence',name:'Heartroot memory',target:[0,2,1,3,1,2,0],labels:['Seed','Branch','Root','Crown'],hint:'Grow from Seed through Root and Branch to Crown; then retrace Branch, Root, Seed. Touch the seven tones in that order.'},
+ 'o7':{stage:7,ability:'rootlight',kind:'clear',name:'Mountain wayseals',target:[1,1,1],labels:['Dawn seal','Heart seal','Summit seal'],hint:'Find and awaken all three ancient seals along Mount Eclipse’s winding trails. They can be activated in any order.'},
+ 'd7':{stage:7,ability:'rootlight',kind:'sequence',name:'Oath of the six flames',target:[0,1,2,3,4,5,4,3,2,1,0],labels:['Verdant','Tidal','Ember','Solar','Aurora','Heartroot'],hint:'Kindle the six lanterns in journey order (Verdant, Tidal, Ember, Solar, Aurora, Heartroot), then reverse back to Verdant without repeating Heartroot. A wrong flame resets the oath.'}
 };
 const DIRECTION=['↑','→','↓','←'];
 const blankPuzzles=()=>Object.fromEntries(Object.entries(PUZZLES).map(([id,p])=>[id,{values:p.kind==='sequence'?[]:p.target.map(()=>0),done:false}]));
 function hasAbility(id){return state.abilities.includes(id)}
 function hasLantern(stage){return state.lit.includes('lantern-'+stage)}
-function progressStage(){return Math.min(4,1+[1,2,3].filter(hasLantern).length)}
-function regionIndex(x,y){const X=x/TILE,Y=y/TILE;return X<51?1:X<103?2:Y<33.5?4:3}
+function progressStage(){let n=1;while(n<=LANTERN_COUNT&&hasLantern(n))n++;return n}
+function stageAccessible(stage){return stage===1||stage<=progressStage()&&state.gates.includes(GATES[stage-2].id)}
+function regionIndex(x,y){const {r,a}=polarInfo(x/TILE,y/TILE);return r<MOUNTAIN_R?7:regionForAngle(a)}
 function stageAt(x,y){return scene==='overworld'?regionIndex(x,y):worldStage}
 function currentChapter(){return CHAPTERS[stageAt(player.x,player.y)-1]}
 function capAt(at){return ENEMY_CAPS[stageAt(at.homeX??at.x,at.homeY??at.y)-1]}
@@ -142,6 +194,10 @@ const additionalWeapons=[
  {id:'stormaxe',name:'Thundercleaver',icon:'⛏',cost:4700,damage:125,range:80,cooldown:.72,desc:'A devastating wide arc.',color:'#c7b2fa',kind:'axe',stage:2},
  {id:'sunblade',name:'Sunsteel Greatsword',icon:'⚔',cost:7200,damage:142,range:76,cooldown:.44,desc:'The blade of the legendary keepers.',color:'#ffdb83',kind:'sword',stage:3},
  {id:'starbow',name:'Starfall Bow',icon:'➶',cost:0,damage:105,range:270,cooldown:.48,desc:'Chest reward. Piercing celestial arrows.',color:'#c4bfff',kind:'bow',loot:true},
+ {id:'dunefang',name:'Dunefang Lance',icon:'➶',cost:0,damage:155,range:119,cooldown:.40,desc:'Mirror Palace chest. Fast sweeping reach.',color:'#efd28f',kind:'spear',loot:true},
+ {id:'glacier',name:'Glacial Arc',icon:'➶',cost:0,damage:180,range:295,cooldown:.43,desc:'Glacier Cathedral chest. Piercing frost arrows.',color:'#b8e4ff',kind:'bow',loot:true},
+ {id:'rootblade',name:'Heartroot Blade',icon:'⚔',cost:0,damage:245,range:75,cooldown:.35,desc:'Heartroot Labyrinth chest. An ancient living blade.',color:'#bded8d',kind:'sword',loot:true},
+ {id:'dawnedge',name:'Dawn’s Edge',icon:'⚔',cost:0,damage:290,range:85,cooldown:.36,desc:'Eclipse Spire chest. Forged from six restored lanterns.',color:'#f2daf9',kind:'sword',loot:true},
  {id:'crownreaper',name:'Crown Reaper',icon:'⛏',cost:11000,damage:200,range:96,cooldown:.82,desc:'A massive weapon forged in the royal flames.',color:'#ffae85',kind:'axe',stage:3}
 ];
 
@@ -163,13 +219,22 @@ const enemyKinds={
  tidecrab:{name:'Tideclaw',hp:95,speed:64,damage:18,range:43,aggro:205,windup:.50,recovery:1.10,reward:22,color:'#8ec9d9'},
  cinderhound:{name:'Cinder Hound',hp:79,speed:130,damage:20,range:38,aggro:230,windup:.28,recovery:.88,reward:24,color:'#ed9a76'},
  ashmage:{name:'Ashen Seer',hp:88,speed:58,damage:21,range:160,aggro:240,windup:.8,recovery:1.60,reward:27,color:'#e6abef',ranged:true,spread:true},
+ scarab:{name:'Dune Scarab',hp:110,speed:83,damage:22,range:43,aggro:220,windup:.50,recovery:1.10,reward:28,color:'#e6c46f'},
+ sandseer:{name:'Sand Seer',hp:95,speed:65,damage:24,range:180,aggro:250,windup:.75,recovery:1.25,reward:29,color:'#f0bf75',ranged:true,spread:true},
+ dunestalker:{name:'Dune Stalker',hp:88,speed:143,damage:27,range:39,aggro:230,windup:.27,recovery:.88,reward:30,color:'#f1d09a'},
+ iceprowler:{name:'Ice Prowler',hp:112,speed:136,damage:28,range:42,aggro:235,windup:.34,recovery:.92,reward:32,color:'#c0e8fa'},
+ frostwisp:{name:'Frost Wisp',hp:85,speed:81,damage:27,range:185,aggro:250,windup:.80,recovery:1.42,reward:34,color:'#96dbfa',ranged:true,spread:true},
+ icegolem:{name:'Glacier Golem',hp:170,speed:45,damage:37,range:62,aggro:210,windup:.80,recovery:1.50,reward:38,color:'#9ecde9'},
+ thornbeast:{name:'Thorn Beast',hp:136,speed:121,damage:32,range:49,aggro:245,windup:.40,recovery:.88,reward:39,color:'#b9e27e'},
+ spore:{name:'Spore Bloom',hp:115,speed:61,damage:29,range:185,aggro:260,windup:.65,recovery:1.30,reward:41,color:'#d0ed94',ranged:true,poison:true,spread:true},
+ barkguard:{name:'Ancient Barkguard',hp:185,speed:54,damage:41,range:63,aggro:230,windup:.70,recovery:1.33,reward:44,color:'#a0c78a'},
  boss:{name:'Guardian',hp:280,speed:58,damage:25,range:86,aggro:420,windup:.85,recovery:1.25,reward:100,color:'#e7ba78'}
 
 };
 let relics=[],caches=[],crates=[],places=[],routes=[],segs=[],spawnSpec=[],camps=[],gates=[],scene='overworld',walls=[];
 
 function lineDistance(x,y,a,b){const dx=b.x-a.x,dy=b.y-a.y,t=clamp(((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(x-a.x-t*dx,y-a.y-t*dy);}
-function roadDistance(x,y){let d=Infinity;for(const [a,b] of segs)d=Math.min(d,lineDistance(x,y,a,b));return d}
+function roadDistance(x,y){let d=Infinity;for(const [a,b] of roadGrid.get(Math.floor(x/240)+','+Math.floor(y/240))||[])d=Math.min(d,lineDistance(x,y,a,b));return d}
 function regionAt(x,y){return scene==='overworld'?CHAPTERS[regionIndex(x,y)-1].name:chapter().dungeon}
 const palettes={
 'Saltwind Coast':{ground:['#668971','#63856c','#698b73','#6e9076'],tree:['#315e51','#48765d','#689678'],grass:'#98ada0'},
@@ -179,22 +244,42 @@ const palettes={
 'Reedlight Marsh':{ground:['#667d76','#6b8279','#6e867c','#70867c'],tree:['#3b5f61','#547c77','#88a69a'],grass:'#a5baa1'},
 'Embergrove':{ground:['#897751','#8d7954','#927e56','#8a7958'],tree:['#654e3b','#a26446','#ce8b59'],grass:'#d1a26f'}
 };
+const SURFACE_PALETTES=[
+ {...palettes['Saltwind Coast'],block:'#436a50'},
+ {ground:['#496b72','#4c7277','#557a7d','#527478'],tree:['#254951','#3a6772','#60909a'],grass:'#91b5bd',block:'#335c68'},
+ {ground:['#766055','#785f55','#80665b','#887066'],tree:['#483e40','#6d4a47','#a96b5c'],grass:'#ba8f71',block:'#502f34'},
+ {ground:['#bd9b60','#c4a56b','#bd9c66','#c8ae77'],tree:['#8c6841','#be8f54','#e3c180'],grass:'#e0cb91',block:'#967245'},
+ {ground:['#b8d7e2','#c0dce5','#aacdd8','#c7e0e6'],tree:['#4c7085','#829fb1','#d0e9ed'],grass:'#effaff',block:'#718fa5'},
+ {...palettes.Hearthwood,block:'#284c3b'},
+ {ground:['#65616e','#706978','#5c5966','#74707b'],tree:['#363442','#655f72','#9c91ae'],grass:'#b5a1b7',block:'#332f3e'}
+];
+const DUNGEON_PALETTES=[
+ ['#354a42','#3e5149','#42594d','#394d46'],['#344e5f','#3b5868','#425d6e','#385160'],['#544348','#604a4b','#655052','#58464b'],['#67543a','#705b40','#786345','#6d5740'],['#426377','#4f7183','#567d90','#4a6b80'],['#314e3b','#395943','#426449','#36523f'],['#332f49','#3a3654','#413957','#35324b']
+];
 function inBox(x,y,b){return x>=b[0]&&y>=b[1]&&x<=b[2]&&y<=b[3]}
-function mainland(tx,ty){
- // A single rugged landmass. Ridges and the central river divide its biomes; they are not ocean channels.
- const phase=worldSeed*.00001,side=Math.max(0,7-Math.min(ty-5,105-ty)),end=Math.max(0,7-Math.min(tx-5,151-tx));
- return tx>=5+.75*(1+Math.sin(ty*.38+phase))+side*.55&&tx<=151-.75*(1+Math.cos(ty*.39-phase))-side*.55&&ty>=5+.7*(1+Math.cos(tx*.29+phase))+end*.55&&ty<=105-.7*(1+Math.sin(tx*.30-phase))-end*.55;
-}
+function mainland(tx,ty){const {r,a}=polarInfo(tx,ty);return r<WORLD_R+2.2*Math.sin(a*.12)+1.2*Math.sin(a*.29)}
+let surfaceMask=null,roadGrid=new Map(),dungeonBoxes=[];
 function rawLand(tx,ty){
- if(scene==='overworld')return mainland(tx,ty)&&(REGION_LAYOUT.some(r=>inBox(tx,ty,r.bounds))||GATES.some(g=>inBox(tx,ty,g.box)));
- // The dungeon is a real interior: entrance hall, puzzle chamber, narrow doorway and boss chamber.
- return inBox(tx,ty,[53,10,103,46])||inBox(tx,ty,[54,50,102,98])||inBox(tx,ty,[74,46,82,50]);
+ if(scene==='overworld'){const x=Math.floor(tx),y=Math.floor(ty);return x>=0&&y>=0&&x<COLS&&y<ROWS&&!!surfaceMask?.[y*COLS+x]}
+ return dungeonBoxes.some(b=>inBox(tx,ty,b));
 }
+function stamp(a,b,r,stage=0){
+ const dx=b[0]-a[0],dy=b[1]-a[1],len2=dx*dx+dy*dy;
+ for(let y=Math.max(0,Math.floor(Math.min(a[1],b[1])-r-1));y<=Math.min(ROWS-1,Math.ceil(Math.max(a[1],b[1])+r+1));y++)for(let x=Math.max(0,Math.floor(Math.min(a[0],b[0])-r-1));x<=Math.min(COLS-1,Math.ceil(Math.max(a[0],b[0])+r+1));x++){
+  const tx=x+.5,ty=y+.5,t=len2?clamp(((tx-a[0])*dx+(ty-a[1])*dy)/len2,0,1):0;
+  if(Math.hypot(tx-a[0]-dx*t,ty-a[1]-dy*t)>r||!mainland(tx,ty))continue;
+  if(stage){const q=polarInfo(tx,ty),ang=Math.abs(((q.a-ANGLES[stage-1]+540)%360)-180);if(stage===7?q.r>34: q.r<39.8||ang>27.5)continue}
+  surfaceMask[y*COLS+x]=1;
+ }
+}
+function indexRoads(){roadGrid=new Map();const scale=240;for(const seg of segs){const [a,b]=seg;for(let y=Math.floor((Math.min(a.y,b.y)-80)/scale);y<=Math.floor((Math.max(a.y,b.y)+80)/scale);y++)for(let x=Math.floor((Math.min(a.x,b.x)-80)/scale);x<=Math.floor((Math.max(a.x,b.x)+80)/scale);x++){const key=x+','+y;if(!roadGrid.has(key))roadGrid.set(key,[]);roadGrid.get(key).push(seg)}}}
+
 function gateOpen(g){return g.id==='bossdoor'?!!state.puzzles['d'+worldStage]?.done:state.gates.includes(g.id)}
-function adventureBlocked(x,y){const tx=x/TILE,ty=y/TILE;return gates.some(g=>!gateOpen(g)&&inBox(tx,ty,g.box))||walls.some(w=>inBox(tx,ty,w));}
+function adventureBlocked(x,y,ignoreAccess=false){const tx=x/TILE,ty=y/TILE;return (scene==='overworld'&&!ignoreAccess&&!stageAccessible(regionIndex(x,y)))||gates.some(g=>!gateOpen(g)&&inBox(tx,ty,g.box))||walls.some(w=>inBox(tx,ty,w));}
 
 function landAt(x,y){return rawLand(x/TILE,y/TILE)}
-const terrain=document.createElement('canvas');terrain.width=W;terrain.height=H;const t=terrain.getContext('2d',{alpha:false});
+// Reuse one bounded terrain texture for the continent and every dungeon; never allocate a giant full-resolution canvas.
+const terrain=document.createElement('canvas');terrain.width=COLS*TILE/2;terrain.height=ROWS*TILE/2;const t=terrain.getContext('2d',{alpha:false});let terrainScale=.5,sceneCols=COLS,sceneRows=ROWS;
 const baseMap=document.createElement('canvas');baseMap.width=COLS*3;baseMap.height=ROWS*3;const bm=baseMap.getContext('2d');
 const objects=[];const blockers=[];const blockerGrid=new Map();const landCells=[];
 // The seed and chapter determine the exact terrain and encounter layout.
@@ -207,7 +292,7 @@ function buildRoute(a,b,index){
  return [a,mid,b];
 }
 function configureWorld(seed,which){
- worldSeed=Number.isSafeInteger(seed)?seed:1;scene=which==='overworld'?'overworld':/^d[1-4]$/.test(which)?which:'overworld';worldStage=scene==='overworld'?1:Number(scene.slice(1));
+ worldSeed=Number.isSafeInteger(seed)?seed:1;scene=which==='overworld'?'overworld':/^d[1-7]$/.test(which)?which:'overworld';worldStage=scene==='overworld'?1:Number(scene.slice(1));
  relics=[];caches=[];crates=[];places=[];routes=[];segs=[];spawnSpec=[];camps=[];gates=[];walls=[];
  const add=(id,name,type,xy,extra={})=>{const p={...point(...xy),id,name,type,...extra};places.push(p);return p};
  const road=(...xy)=>routes.push(xy.map(v=>point(...v)));
@@ -220,42 +305,60 @@ function configureWorld(seed,which){
  function lootSite(stage,index,anchor){const q=seeded(stage*91+index,22,6),n=seeded(stage*91+index,23,9);return [anchor[0]+(q-.5)*2,anchor[1]+(n-.5)*2]}
  function spawn(stage,coords){const ks=REGION_LAYOUT[stage-1].kinds;coords.forEach((xy,i)=>{const a=lootSite(stage,i+100,xy);spawnSpec.push([a[0],a[1],ks[i%ks.length],stage])})}
  if(scene==='overworld'){
-  for(let i=1;i<=4;i++){const r=REGION_LAYOUT[i-1];addCamp(i,r.camp);add('entrance-'+i,CHAPTERS[i-1].dungeon,'entrance',r.portal,{stage:i});}
+  surfaceMask=new Uint8Array(COLS*ROWS);
+  const trail=(a,b,stage,r=2.7)=>{const mid=[(a[0]+b[0])/2+(seeded(a[0],b[0],51)-.5)*3,(a[1]+b[1])/2+(seeded(a[1],b[1],71)-.5)*3];stamp(a,mid,r,stage);stamp(mid,b,r,stage);road(a,mid,b)};
+  for(let st=1;st<=6;st++){
+   const r=REGION_LAYOUT[st-1],nodes=Array.from({length:36},(_,i)=>nodeAt(st,Math.floor(i/6),i%6)),links=[];
+   const connect=(a,b)=>{trail(nodes[a],nodes[b],st);links.push([a,b])};
+   // A seeded spanning tree plus selected additional loops: all 36 clearings connect, but never a featureless grid.
+   const seen=new Set([14]),stack=[14],edges=[];
+   for(let i=0;i<36;i++){if(i%6<5)edges.push([i,i+1]);if(i<30)edges.push([i,i+6])}
+   while(stack.length){const a=stack[stack.length-1],ns=edges.filter(e=>e.includes(a)).map(e=>e[0]===a?e[1]:e[0]).filter(n=>!seen.has(n)).sort((u,v)=>seeded(st*100+a,u,87)-seeded(st*100+a,v,87));if(!ns.length){stack.pop();continue}const b=ns[0];seen.add(b);connect(a,b);stack.push(b)}
+   const extra=edges.filter(([a,b])=>!links.some(e=>e.includes(a)&&e.includes(b))).sort((a,b)=>seeded(st*100+a[0],a[1],98)-seeded(st*100+b[0],b[1],98)).slice(0,8);
+   for(const [a,b] of extra)connect(a,b);
+   nodes.forEach((v,i)=>stamp(v,v,i===14?8.2:i===33?7.4:4.9+seeded(st*37,i,92)*1.3,st));
+   addCamp(st,r.camp);add('entrance-'+st,CHAPTERS[st-1].dungeon,'entrance',r.portal,{stage:st});
+   if(st===1)add('mentor','Keeper Sable','mentor',nodes[8]);
+   const q=SIDE_QUESTS[st-1];add('quest-'+st,q.npc,'quest',nodes[25],{stage:st});
+   LANDMARKS[st-1].forEach(([name,shape],j)=>add('landmark-'+st+'-'+j,name,'landmark',nodes[[0,6,11,15,20,26][j]],{stage:st,shape,story:LANDMARK_LORE[st-1]}));
+   const puzzleNodes=[7,22,31,27,17,3];puzzle('o'+st,puzzleNodes.slice(0,PUZZLES['o'+st].labels.length).map(i=>nodes[i]));clue('o'+st,[r.portal[0]-2,r.portal[1]+2.5]);
+   for(const [j,i] of [1,3,5,9,12,18,19,23,29,30,34,35].entries())if(!puzzleNodes.slice(0,PUZZLES['o'+st].labels.length).includes(i))crate(st,[1,3,4,6,7,8,9,10,11,12,13,14][j],lootSite(st,j,nodes[i]));
+   [4,28].forEach((i,j)=>add('cache-'+st+'-'+j,CHAPTERS[st-1].name+' keepsake','cache',nodes[i],{stage:st,story:['A message from a keeper: a flame belongs to every traveller.','A small carved token. Its owner promised to return when the lanterns burned.'][j]}));
+   add('secret-'+st,['Buried cache','Flooded vault','Cursed reliquary','Lost caravan vault','Glacier vault','Ancient seed vault'][st-1],'secret',nodes[24],{ability:CHAPTERS[st-1].ability,stage:st,coins:280+160*(st-1),rune:['rootward','riverstep','sunheart','dawn','silver','phoenix'][st-1]});
+   // One encounter in almost every clearing, plus extra guards around the dungeon.
+   spawn(st,nodes.filter((_,i)=>i!==14&&i!==8).map((v,i)=>[v[0]+(seeded(st,i,70)-.5)*4,v[1]+(seeded(st,i,71)-.5)*4]).concat([nodes[31],nodes[32],nodes[34],nodes[35]]));
+  }
+  // Compact mountain: winding ridge trail and a short side loop to all three seals.
+  const mNodes=[REGION_LAYOUT[6].camp,polar(26,-75),polar(23,-22),polar(24,30),polar(26,86),polar(20,135),polar(13,174),polar(14,-125),polar(11,-48),polar(3,0),polar(12,65),polar(9,135)];
+  mNodes.forEach((v,i)=>stamp(v,v,i===0?8:4.5,7));for(let i=1;i<10;i++)trail(mNodes[i-1],mNodes[i],7,2.4);trail(mNodes[4],mNodes[10],7,2.5);trail(mNodes[10],mNodes[11],7,2.5);trail(mNodes[11],mNodes[6],7,2.5);
+  addCamp(7,mNodes[0],false);add('entrance-7',CHAPTERS[6].dungeon,'entrance',mNodes[9],{stage:7});puzzle('o7',[mNodes[2],mNodes[5],mNodes[8]]);clue('o7',[mNodes[9][0]-2,mNodes[9][1]+2]);crate(7,1,mNodes[3]);crate(7,3,mNodes[10]);crate(7,4,mNodes[7]);LANDMARKS[6].forEach(([name,shape],j)=>add('landmark-7-'+j,name,'landmark',mNodes[[1,4,11][j]],{stage:7,shape,story:LANDMARK_LORE[6]}));spawn(7,mNodes.slice(1,9));
+  for(const g of GATES){const p=add(g.id,g.name,'gate',g.at,{...g});gates.push(p);stamp(g.from,g.center,2.0);stamp(g.center,g.to,2.0);stamp(g.at,g.at,2.2);road(g.from,g.center,g.to)}
   Object.assign(camp,camps[0]);Object.assign(shop,places.find(p=>p.id==='shop-1'));Object.assign(fortune,places.find(p=>p.id==='fortune'));Object.assign(sanctuary,point(-100,-100),{name:''});
-  add('mentor','Keeper Sable','mentor',[12,39]);for(let i=0;i<3;i++){const q=SIDE_QUESTS[i];add('quest-'+(i+1),q.npc,'quest',q.xy,{stage:i+1})}
-  puzzle('o1',[[31,45],[20,20]]);clue('o1',[36,26]);
-  puzzle('o2',[[64,38],[91,63]]);clue('o2',[85,35]);
-  puzzle('o3',[[110,56],[139,70],[131,75]]);clue('o3',[140,56]);
-  for(const g of GATES){const p=add(g.id,g.name,'gate',g.at,{...g});gates.push(p)}
-  // Hand-authored connected roads guarantee that the region gates and all puzzle landmarks are reachable.
-  road([18,55],[12,39],[20,20],[39,23]);road([18,55],[31,45],[43,45],[43,56],[51,56],[58,56],[68,77]);road([39,23],[43,45]);
-  road([68,77],[64,56],[64,38],[88,32]);road([68,77],[91,63],[88,32]);road([91,63],[95,80],[103,80],[110,80],[121,83]);
-  road([121,83],[110,56],[130,55],[143,52]);road([121,83],[139,70],[143,52]);road([130,55],[130,40],[130,33],[130,23],[119,18],[141,14]);
-  const anchors=[[[9,66],[26,33],[35,70],[8,14],[43,15]],[[59,86],[78,57],[94,87],[57,22],[94,19]],[[110,92],[128,61],[145,91],[113,43],[147,43]],[[110,12],[146,24],[136,24]]];
-  for(let st=1;st<=4;st++){anchors[st-1].forEach((xy,j)=>{if(st<4)crate(st,[1,3,4,6,7][j],lootSite(st,j,xy));else crate(st,j+1,lootSite(st,j,xy))});if(st<4){for(let j=0;j<2;j++){const xy=lootSite(st,j+80,[[24,81],[42,33],[79,90],[57,31],[115,68],[145,60]][(st-1)*2+j]);add('cache-'+st+'-'+j,CHAPTERS[st-1].name+' keepsake','cache',xy,{story:['A message from a keeper: a flame belongs to every traveller.','A small carved token. Its owner promised to return when the lanterns burned.'][j]})}}}
-  // Optional return paths: use a later ability in an earlier region to access bonus chests.
-  add('secret-1','Buried cache','secret',[8,81],{ability:'stonecall',stage:1,coins:280,rune:'rootward'});add('secret-2','Flooded vault','secret',[57,96],{ability:'tideweave',stage:2,coins:440,rune:'riverstep'});add('secret-3','Cursed reliquary','secret',[112,100],{ability:'flameward',stage:3,coins:600,rune:'sunheart'});
-  spawn(1,[[15,28],[25,26],[28,44],[37,32],[44,34],[42,67],[31,73],[10,79],[25,89],[38,92],[33,12],[9,17],[22,9],[45,82]]);
-  spawn(2,[[58,64],[60,47],[71,43],[80,40],[91,45],[87,58],[80,70],[94,74],[64,94],[82,93],[95,94],[59,16],[82,15],[97,55]]);
-  spawn(3,[[114,63],[121,48],[134,46],[139,59],[136,78],[144,80],[136,96],[128,96],[110,95],[148,100],[113,39],[146,39],[124,66],[149,68]]);
-  spawn(4,[[110,24],[124,10],[138,25],[148,18]]);
  }else{
-  const st=worldStage,ch=chapter();const p=addCamp(st,[78,89],false);Object.assign(camp,p);Object.assign(sanctuary,add('guardian',ch.guardian,'sanctuary',[78,29],{stage:st}));
+  const st=worldStage,ch=chapter();
+  dungeonBoxes=[[53,10,103,46],[54,50,102,98],[74,46,82,50],[14,50,44,74],[44,60,54,67],[18,79,44,99],[30,74,38,79],[44,85,54,91],[112,50,142,74],[102,60,112,67],[112,79,138,99],[122,74,130,79],[102,85,112,91]];
+  const p=addCamp(st,[78,89],false);Object.assign(camp,p);Object.assign(sanctuary,add('guardian',ch.guardian,'sanctuary',[78,29],{stage:st}));
   add('exit','Return to '+ch.name,'exit',[78,95],{stage:st});
-  if(st<=3){const p=add('lantern-'+st,ch.lantern,'relic',[78,16],{region:ch.name,stage:st,color:ch.color,story:ch.victory});relics.push(p)}
-  gates.push({id:'bossdoor',box:[74,46,82,50],axis:'y',name:'Sealed guardian door'});
-  add('boss-door','Guardian door','door',[78,52],{puzzle:'d'+st});
-  const positions=st===1?[[64,66],[91,66],[78,58]]:st===2?[[62,62],[78,58],[94,62],[78,70]]:st===3?[[63,69],[93,69],[93,56],[63,56]]:[[64,65],[78,58],[92,65]];
+  if(st<=LANTERN_COUNT){const p=add('lantern-'+st,ch.lantern,'relic',[78,16],{region:ch.name,stage:st,color:ch.color,story:ch.victory});relics.push(p)}
+  gates.push({id:'bossdoor',box:[74,46,82,50],axis:'y',name:'Sealed guardian door'});add('boss-door','Guardian door','door',[78,52],{puzzle:'d'+st});
+  const wingPositions=[[28,57],[128,57],[30,88],[125,89],[64,59],[94,59]],positions=st===3?[[63,69],[93,69],[93,56],[63,56]]:st===7?[[65,62],[67,78],[78,60],[91,62],[89,78],[78,68]]:wingPositions.slice(0,PUZZLES['d'+st].labels.length);
   puzzle('d'+st,positions);clue('d'+st,[78,76]);
-  if(st===1){walls.push([69,55,72,72],[84,55,87,72]);}
-  if(st===2){walls.push([54,72,67,74],[89,72,102,74]);}
-  if(st===3){walls.push([72,58,83,67]);}
-  if(st===4){walls.push([54,59,61,72],[95,59,102,72]);}
-  road([78,95],[78,76],[78,58],[78,48],[78,29],[78,16]);road([62,62],[78,62],[94,62]);road([64,66],[78,76],[91,66]);
-  if(st<=3){crate(st,0,[68,80],true);crate(st,2,[92,78],true);crate(st,5,[61,54],true)}else{crate(4,5,[68,80],true);crate(4,6,[92,78],true)}
-  spawn(st,[[59,80],[98,83],[61,72],[96,71],[64,57],[93,55],[68,54],[88,54]]);
+  if(st===1){walls.push([69,55,72,72],[84,55,87,72],[21,64,29,68],[118,64,125,68])}
+  if(st===2){walls.push([54,72,67,74],[89,72,102,74],[33,55,38,60],[116,83,120,95])}
+  if(st===3){walls.push([72,58,83,67],[20,59,25,70],[128,81,133,91])}
+  if(st===4){walls.push([70,56,74,70],[82,56,86,70],[23,62,28,69],[130,65,136,68])}
+  if(st===5){walls.push([68,58,71,70],[86,69,91,76],[19,65,26,68],[128,82,133,86])}
+  if(st===6){walls.push([71,59,75,73],[83,59,87,73],[23,56,26,65],[132,59,136,70])}
+  if(st===7){walls.push([54,70,65,73],[91,70,102,73],[18,55,24,64],[133,54,139,64])}
+  // Side chambers differ by keeper era; alternate inner pillars leave several routes through the wings.
+  if(st%2===0){walls.push([35,62,38,69],[119,53,122,59],[35,80,38,84],[129,92,133,96])}
+  else {walls.push([18,62,21,66],[133,65,137,69],[23,81,27,84],[118,83,121,88])}
+  road([78,95],[78,76],[78,58],[78,48],[78,29],[78,16]);road([28,57],[35,63],[49,63],[64,63],[78,76],[94,63],[107,63],[127,63],[128,57]);road([28,57],[34,68],[34,76],[34,88],[49,88],[78,89],[107,88],[126,88],[126,76],[126,64]);road([30,88],[34,88],[125,89]);
+  crate(st,0,[68,80],true);crate(st,2,[92,78],true);crate(st,5,[61,54],true);crate(st,15,[20,94],true);crate(st,16,[135,94],true);
+  spawn(st,[[59,80],[98,83],[61,72],[96,71],[64,57],[93,55],[68,54],[88,54],[20,57],[39,55],[22,70],[39,70],[24,84],[39,95],[119,53],[136,61],[117,70],[137,71],[118,93],[135,82]]);
  }
- segs=routes.flatMap(r=>r.slice(1).map((b,i)=>[r[i],b]));objects.length=0;blockers.length=0;blockerGrid.clear();makeWorld();
+
+ segs=routes.flatMap(r=>r.slice(1).map((b,i)=>[r[i],b]));indexRoads();objects.length=0;blockers.length=0;blockerGrid.clear();makeWorld();
  for(const o of blockers){const key=Math.floor(o.x/64)+','+Math.floor(o.y/64);if(!blockerGrid.has(key))blockerGrid.set(key,[]);blockerGrid.get(key).push(o)}
  landCells.length=0;for(let y=0;y<FH;y++)for(let x=0;x<FW;x++)if(landAt((x+.5)*FOG*TILE,(y+.5)*FOG*TILE))landCells.push(y*FW+x);
 }
@@ -266,28 +369,39 @@ function ellipse(ctx,x,y,rx,ry,color){ctx.fillStyle=color;ctx.beginPath();ctx.el
 function poly(ctx,pts,color){ctx.fillStyle=color;ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill()}
 function line(ctx,pts,color,width){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke()}
 function makeWorld(){
- for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
+ sceneCols=scene==='overworld'?COLS:156;sceneRows=scene==='overworld'?ROWS:110;terrainScale=scene==='overworld'?.5:.90;
+ t.setTransform(terrainScale,0,0,terrainScale,0,0);
+ for(let y=0;y<sceneRows;y++)for(let x=0;x<sceneCols;x++){
   const px=x*TILE,py=y*TILE,wx=px+12,wy=py+12,n=rand(x,y),reg=regionAt(wx,wy),pal=worldPalette(reg),land=rawLand(x+.5,y+.5);
-  let edge=false,shallow=false;
-  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!(scene==='overworld'?mainland(x+.5+dx,y+.5+dy):rawLand(x+.5+dx,y+.5+dy)))edge=true;if(scene==='overworld'?mainland(x+.5+dx,y+.5+dy):rawLand(x+.5+dx,y+.5+dy))shallow=true;}
-  const inland=scene==='overworld'&&mainland(x+.5,y+.5),ridge=x>=49&&x<53||x>=105&&y>=31&&y<36,ground=scene!=='overworld'?(land?pal.ground[Math.floor(n*4)]:'#101b25'):!land&&inland?(ridge?(x<53?'#64705c':'#76646d'):'#4c8290'):land?(edge?['#b5b38a','#bcba91','#adae83'][Math.floor(n*3)]:pal.ground[Math.floor(n*4)]):(shallow?(worldStage===3?'#7b6c71':worldStage===2?'#567e90':'#53878a'):(worldStage===3?['#554c61','#5c5066','#615569','#594e62']:worldStage===2?['#294b68','#305670','#355d77','#305570']:['#2b5b6d','#2d6070','#326473','#305f6f'])[Math.floor(n*4)]);
+  const inland=scene==='overworld'&&mainland(x+.5,y+.5);
+  const edge=land&&(!rawLand(x-.5,y+.5)||!rawLand(x+1.5,y+.5)||!rawLand(x+.5,y-.5)||!rawLand(x+.5,y+1.5));
+  const style=scene==='overworld'?stageAt(wx,wy):worldStage,soil=pal.ground[Math.floor(n*4)],ground=scene!=='overworld'?(land?soil:'#101b25'):land?soil:inland?pal.block:'#285267';
   rect(t,px,py,TILE,TILE,ground);rect(bm,x*3,y*3,3,3,ground);
-  if(scene!=='overworld'){if(land){rect(t,px,py,TILE,1,'#172a3438');rect(t,px,py,1,TILE,'#172a3438');if(n>.92)rect(t,px+5,py+5,4,2,'#bac2a77a')}continue}
-  if(!land){if(inland){if(ridge){const dx=rand(x,y,7)*7-3,dy=rand(x,y,8)*6-3;poly(t,[[px-2,py+23],[px+11+dx,py+2+dy],[px+26,py+23]],x<53?'#445d52':'#554d60');poly(t,[[px+1,py+21],[px+11+dx,py+2+dy],[px+13,py+20]],x<53?'#9ca68b':'#a48e9b');rect(t,px+9+dx,py+6+dy,3,3,'#c7c4a8');rect(bm,x*3,y*3,3,3,x<53?'#89917b':'#a18c9a');if(n>.5)rect(bm,x*3+1,y*3,1,1,'#bfc4ab')}else{if(n<.67){rect(t,px+4,py+7,15,2,'#83b1b8');rect(t,px+7,py+15,13,1,'#426575')}rect(bm,x*3,y*3,3,3,'#6095a0')}}else if(n<.22){rect(t,px+3+Math.floor(rand(x,y,1)*10),py+7,10,1,'#93b7b344');rect(t,px+9,py+10,5,1,'#93b7b32a')}continue}
+  if(scene!=='overworld'){if(land){rect(t,px,py,TILE,1,'#172a3438');rect(t,px,py,1,TILE,'#172a3438');if(edge){rect(t,px+2,py+2,20,20,'#162a3244');rect(t,px+2,py+2,20,3,pal.tree[1])}if(n>.92){rect(t,px+5,py+5,4,2,pal.grass);if(worldStage>=4)poly(t,[[px+12,py+4],[px+19,py+12],[px+12,py+20],[px+5,py+12]],pal.tree[1])}if(x%8===0&&y%8===0){poly(t,[[px+12,py+3],[px+21,py+12],[px+12,py+21],[px+3,py+12]],pal.tree[1]);circle(t,px+12,py+12,3,CHAPTERS[worldStage-1].color)}}continue}
+  if(!land){
+   if(inland){
+    if(style===2){if(n<.65){rect(t,px+3,py+10,15,2,'#729ca0');rect(t,px+9,py+18,11,1,'#365a67')}}
+    else if(style===1||style===6){if(n<.78){ellipse(t,wx,wy+5,14,11,pal.tree[0]);ellipse(t,wx-3,wy-3,12,12,pal.tree[1]);ellipse(t,wx+2,wy-5,8,8,pal.tree[2])}}
+    else if(style===3){if(n<.22){line(t,[{x:px+1,y:py+15},{x:px+9,y:py+6},{x:px+20,y:py+14}], '#e6753c',3)}else if(n>.62)poly(t,[[px,py+24],[px+10,py+3],[px+24,py+24]],'#493c3f')}
+    else {const dx=rand(x,y,7)*7-3;poly(t,[[px-2,py+23],[px+11+dx,py+2],[px+26,py+23]],pal.tree[0]);poly(t,[[px+1,py+21],[px+11+dx,py+2],[px+13,py+20]],pal.tree[1]);if(style===5)rect(t,px+8+dx,py+4,6,3,'#ecf9ff')}
+   }else if(n<.22){rect(t,px+3,py+7,10,1,'#93b7b344');rect(t,px+9,py+10,5,1,'#93b7b32a')}
+   continue;
+  }
+
   if(edge){if(n>.6){rect(t,px+4,py+12,3,2,'#dcd0a2');rect(t,px+9,py+17,2,2,'#777e67')}continue}
-  const rd=roadDistance(wx,wy),near=Math.min(...places.map(p=>Math.hypot(wx-p.x,wy-p.y)));
+  const rd=roadDistance(wx,wy);
   if(n<.53){const gx=px+3+Math.floor(rand(x,y,2)*16),gy=py+4+Math.floor(rand(x,y,3)*16);rect(t,gx,gy,2,4,pal.grass);rect(t,gx-2,gy+2,2,2,pal.grass);rect(t,gx+3,gy+1,1,3,pal.grass)}
   if(n>.7){rect(t,px+5,py+5,2,1,'#e1dd9e87');rect(t,px+15,py+17,3,2,'#293f2936')}
-  if(scene==='overworld'&&rd>42&&near>80&&camps.every(p=>dist({x:wx,y:wy},p)>SAFE_RADIUS+12)&&dist({x:wx,y:wy},sanctuary)>175&&GATES.every(g=>!inBox(wx/TILE,wy/TILE,[g.box[0]-2,g.box[1]-2,g.box[2]+2,g.box[3]+2]))){
-   const woodland=reg==='Drowned Vale'?.13:reg==='Crown of Ash'?.19:reg==='Eclipse Heights'?.1:.22;
-   if(n<woodland){const obj={x:wx+Math.floor(rand(x,y,6)*12-6),y:wy+Math.floor(rand(x,y,7)*12-6),type:reg==='Frostcap Heights'?'pine':'tree',pal,seed:rand(x,y,8),size:Math.floor(10+rand(x,y,9)*8)};objects.push(obj);blockers.push({x:obj.x,y:obj.y,r:7});}
+  if(scene==='overworld'&&rd>42&&!places.some(p=>Math.abs(p.x-wx)<85&&Math.abs(p.y-wy)<85)&&camps.every(p=>dist({x:wx,y:wy},p)>SAFE_RADIUS+12)&&dist({x:wx,y:wy},sanctuary)>175&&GATES.every(g=>!inBox(wx/TILE,wy/TILE,[g.box[0]-2,g.box[1]-2,g.box[2]+2,g.box[3]+2]))){
+   const woodland=style===2?.07:style===3||style===4||style===7?.025:style===5?.06:style===6?.18:.12;
+   if(n<woodland){const obj={x:wx+Math.floor(rand(x,y,6)*12-6),y:wy+Math.floor(rand(x,y,7)*12-6),type:style===5?'pine':'tree',pal,seed:rand(x,y,8),size:Math.floor(10+rand(x,y,9)*8)};objects.push(obj);blockers.push({x:obj.x,y:obj.y,r:7});}
    else if(n>.945){const obj={x:wx,y:wy,type:'rock',size:5+Math.floor(rand(x,y,11)*7),seed:n};objects.push(obj);blockers.push({x:obj.x,y:obj.y,r:obj.size*.65});}
-   else if(n>.87){objects.push({x:wx,y:wy,type:reg==='Drowned Vale'?'reeds':reg==='Crown of Ash'||reg==='Eclipse Heights'?'crystal':'flowers',seed:n,pal});}
+   else if(n>.87){objects.push({x:wx,y:wy,type:style===2?'reeds':style===3||style===5||style===7?'crystal':'flowers',seed:n,pal});}
   }
  }
  if(scene==='overworld')for(const p of camps){ellipse(t,p.x,p.y+22,148,103,'#a7a47d44');ellipse(t,p.x,p.y+25,118,78,'#b5aa8655');ellipse(t,p.x,p.y+25,84,54,'#b5aa8633');}
  for(const r of routes){line(t,r,'#3b5c4868',38);line(t,r,'#ad9c718d',31);line(t,r,'#c0ab7c',21);line(t,r,'#cdb78b',9);line(bm,r.map(p=>({x:p.x/TILE*3,y:p.y/TILE*3})),'#beb28a',1)}
- for(let i=0;i<2800;i++){const x=Math.floor(rand(i,72)*W),y=Math.floor(rand(i,21)*H),rd=roadDistance(x,y);if(rd<11&&landAt(x,y)){rect(t,x,y,2+Math.floor(rand(i,5)*3),1,'#81795770')}}
+ for(let i=0;i<2800;i++){const x=Math.floor(rand(i,72)*sceneCols*TILE),y=Math.floor(rand(i,21)*sceneRows*TILE),rd=roadDistance(x,y);if(rd<11&&landAt(x,y)){rect(t,x,y,2+Math.floor(rand(i,5)*3),1,'#81795770')}}
  if(scene!=='overworld'){ellipse(t,sanctuary.x,sanctuary.y,160,144,'#4d62615c');ellipse(t,sanctuary.x,sanctuary.y,143,128,'#85958b70');ellipse(t,sanctuary.x,sanctuary.y,125,110,'#667e735b');
  for(let i=0;i<16;i++){const a=i/16*2*Math.PI;const x=sanctuary.x+Math.cos(a)*144,y=sanctuary.y+Math.sin(a)*129;rect(t,x-5,y-3,10,6,'#a9b5a0');}
  }
@@ -299,32 +413,35 @@ function makeWorld(){
  if(scene!=='overworld')for(const [x0,y0,x1,y1] of walls){const x=x0*TILE,y=y0*TILE,w=(x1-x0)*TILE,h=(y1-y0)*TILE;rect(t,x,y,w,h,'#23343e');rect(t,x+3,y+3,w-6,h-6,'#647177');for(let j=y+8;j<y+h;j+=18)rect(t,x+3,j,w-6,2,'#334850');rect(t,x,y,w,4,'#a6afa7');rect(bm,x0*3,y0*3,(x1-x0)*3,(y1-y0)*3,'#1c313d')}
 }
 let saved=null;
-function validSave(x){return x&&x.v===2&&Number.isFinite(x.x)&&Number.isFinite(x.y)&&x.x>=0&&x.y>=0&&x.x<W&&x.y<H&&Number.isSafeInteger(x.seed)&&Array.isArray(x.lit)&&Array.isArray(x.abilities)&&x.puzzles&&typeof x.puzzles==='object'}
-function readSave(){try{const x=JSON.parse(localStorage.getItem(SAVE)||'null');return validSave(x)?x:null}catch{return null}}
+function validSave(x){return x&&x.v===3&&Number.isFinite(x.x)&&Number.isFinite(x.y)&&x.x>=0&&x.y>=0&&x.x<W&&x.y<H&&Number.isSafeInteger(x.seed)&&Array.isArray(x.lit)&&Array.isArray(x.abilities)&&x.puzzles&&typeof x.puzzles==='object'}
+function readSave(){try{const x=JSON.parse(localStorage.getItem(SAVE)||'null');if(validSave(x))return x;
+ const prior=JSON.parse(localStorage.getItem(PREVIOUS_SAVE)||'null');if(prior?.v!==2||!Array.isArray(prior.lit)||!Number.isSafeInteger(prior.seed))return null;
+ const completed=prior.lit.filter(id=>/^lantern-[1-3]$/.test(id)),stage=Math.min(3,completed.length+1),xy=REGION_LAYOUT[stage-1].camp;
+ return {...prior,v:3,scene:'overworld',level:1,x:xy[0]*TILE,y:xy[1]*TILE+64,lit:completed,defeated:(prior.defeated||[]).filter(n=>n<4),puzzles:Object.fromEntries(Object.entries(prior.puzzles||{}).filter(([id])=>/^[od][1-3]$/.test(id))),gates:(prior.gates||[]).filter(id=>id==='stonepass'||id==='tidepass'),fogs:{},fog:[],sceneDrops:{},drops:[],bossActive:false,bossDefeated:false,win:false,visitedCamps:(prior.visitedCamps||[]).filter(n=>n<4),expandedMigration:true};}catch{return null}}
 saved=readSave();
 let saveFailed=false,state,player,cam,mode='title',last=performance.now(),elapsed=0,toastTimer=0,nearby=null,dirty=false,saveTimer=0,lastMini=0;
 let enemies=[],projectiles=[],effects=[],attackHeld=false,attackCooldown=0,attackFlash=0,aimAngle=0,hurtCooldown=0,lastCombatHud='',dashTimer=0,dashAngle=0,stamina=100,poisonTimer=0,poisonTick=0,boss=null;
 let ww=innerWidth,hh=innerHeight,zoom=1,dpr=1;
-function newState(){return {v:2,puzzleRevision:2,seed:newSeed(),scene:'overworld',level:1,x:18*TILE,y:55*TILE+64,lit:[],found:[],opened:[],fog:Array(FW*FH).fill(0),fogs:{},win:false,steps:0,playSeconds:0,coins:0,hp:100,owned:['blade'],equipped:'blade',drops:[],sceneDrops:{},visitedCamps:[1],completedQuests:[],kills:0,xp:0,potions:3,build:newBuild(),runeDiscoveries:[],bossActive:false,bossDefeated:false,defeated:[],abilities:[],puzzles:blankPuzzles(),gates:[],history:[],totalCrates:0,totalLanterns:0,totalKeepsakes:0,deaths:0}}
+function newState(){return {v:3,puzzleRevision:2,seed:newSeed(),scene:'overworld',level:1,x:START_XY[0]*TILE,y:START_XY[1]*TILE+64,lit:[],found:[],opened:[],fog:Array(FW*FH).fill(0),fogs:{},win:false,steps:0,playSeconds:0,coins:0,hp:100,owned:['blade'],equipped:'blade',drops:[],sceneDrops:{},visitedCamps:[1],completedQuests:[],landmarks:[],kills:0,xp:0,potions:3,build:newBuild(),runeDiscoveries:[],bossActive:false,bossDefeated:false,defeated:[],abilities:[],puzzles:blankPuzzles(),gates:[],history:[],totalCrates:0,totalLanterns:0,totalKeepsakes:0,deaths:0}}
 function numberOr(v,fallback=0,max=99999999){return Number.isSafeInteger(v)&&v>=0?Math.min(v,max):fallback}
 function playerRank(){return Math.min(MAX_RANK,1+Math.floor(Math.sqrt(state.xp/45)))}
 function maxHp(a){return 100+(playerRank()-1)*9+bonus('health',a)}
 function damageValue(w,a){return Math.round(w.damage*(1+(playerRank()-1)*.045)*(1+bonus('damage',a)))}
 function gainXP(amount){const old=playerRank();state.xp=Math.max(state.xp,Math.min(45*(MAX_RANK-1)**2,state.xp+Math.max(0,Math.floor(amount))));if(playerRank()>old){state.hp=Math.min(maxHp(),state.hp+22);for(const e of enemies)if(e.kind!=='boss'&&!e.ward&&e.hp===e.maxHp&&!e.active&&dist(player,e)>200)rescaleEnemy(e);toast('Level '+playerRank()+' · skill points available!');}dirty=true}
 function enemyXP(e){const rank=playerRank(),gap=rank-e.stats.level,cap=capAt(e);if(e.kind==='boss')return e.stats.xp;if(rank>cap)return Math.max(1,Math.floor(e.stats.xp*(rank===cap+1?.04:.01)));return Math.max(1,Math.floor(e.stats.xp*(gap>=4?.035:gap===3?.07:gap===2?.18:1)))}
-const LEGACY_PUZZLES={d1:[1,2,0],d2:[1,1,1],o3:[0,1],d3:[1,0,3],d4:[1,1,1]};
-function cleanPuzzles(raw,revision){const result=blankPuzzles();for(const [id,p] of Object.entries(PUZZLES)){const old=raw?.[id];if(!old||!Array.isArray(old.values))continue;if(revision!==2&&LEGACY_PUZZLES[id]){const target=LEGACY_PUZZLES[id];if(old.values.length===target.length&&old.values.every((n,i)=>n===target[i]))result[id]={values:p.target.slice(),done:true};continue}const max=p.kind==='mirrors'?3:1;const values=p.kind==='sequence'?old.values.slice(0,p.target.length).map(n=>numberOr(n,0,p.labels.length-1)):p.target.map((_,i)=>numberOr(old.values[i],0,max));const matches=values.length===p.target.length&&values.every((n,i)=>n===p.target[i]);result[id]={values,done:matches}}return result}
+const LEGACY_PUZZLES={d1:[1,2,0],d2:[1,1,1],o3:[0,1],d3:[1,0,3]};
+function cleanPuzzles(raw,revision){const result=blankPuzzles();for(const [id,p] of Object.entries(PUZZLES)){const old=raw?.[id];if(!old||!Array.isArray(old.values))continue;if(revision!==2&&LEGACY_PUZZLES[id]){const target=LEGACY_PUZZLES[id];if(old.values.length===target.length&&old.values.every((n,i)=>n===target[i]))result[id]={values:p.target.slice(),done:true};continue}const max=['mirrors','balance'].includes(p.kind)?3:1;const values=p.kind==='sequence'?old.values.slice(0,p.target.length).map(n=>numberOr(n,0,p.labels.length-1)):p.target.map((_,i)=>numberOr(old.values[i],0,max));const matches=values.length===p.target.length&&values.every((n,i)=>n===p.target[i]);result[id]={values,done:matches}}return result}
 function load(s){
  const src=validSave(s)?s:newState(),base=newState(),ids=(a,allowed)=>Array.isArray(a)?[...new Set(a.filter(x=>allowed.includes(x)))]:[];
- state={...base,...src,lit:ids(src.lit,['lantern-1','lantern-2','lantern-3']),abilities:ids(src.abilities,Object.keys(ABILITIES)),gates:ids(src.gates,GATES.map(g=>g.id)),defeated:ids(src.defeated,[1,2,3,4]),puzzleRevision:2,puzzles:cleanPuzzles(src.puzzles,src.puzzleRevision),fogs:src.fogs&&typeof src.fogs==='object'?{...src.fogs}:{},sceneDrops:src.sceneDrops&&typeof src.sceneDrops==='object'?{...src.sceneDrops}:{}};
+ state={...base,...src,lit:ids(src.lit,Array.from({length:6},(_,i)=>'lantern-'+(i+1))),abilities:ids(src.abilities,Object.keys(ABILITIES)),gates:ids(src.gates,GATES.map(g=>g.id)),defeated:ids(src.defeated,[1,2,3,4,5,6,7]),puzzleRevision:2,puzzles:cleanPuzzles(src.puzzles,src.puzzleRevision),fogs:src.fogs&&typeof src.fogs==='object'?{...src.fogs}:{},sceneDrops:src.sceneDrops&&typeof src.sceneDrops==='object'?{...src.sceneDrops}:{}};
  // A new campaign has a separate save slot. Legacy island saves are untouched.
  state.lit=state.lit.filter(id=>state.defeated.includes(Number(id.slice(-1))));state.abilities=state.abilities.filter(id=>id==='resonance'||state.defeated.some(n=>CHAPTERS[n-1].ability===id));state.gates=state.gates.filter(id=>{const g=GATES.find(g=>g.id===id);return hasLantern(g.stage)&&hasAbility(g.ability)});
  state.coins=numberOr(src.coins);state.xp=numberOr(src.xp,0,45*(MAX_RANK-1)**2);state.kills=numberOr(src.kills);state.potions=numberOr(src.potions,3,MAX_POTIONS);state.deaths=numberOr(src.deaths);state.steps=Number.isFinite(src.steps)?Math.max(0,src.steps):0;state.playSeconds=Number.isFinite(src.playSeconds)?Math.max(0,src.playSeconds):0;
- state.visitedCamps=ids(src.visitedCamps,[1,2,3,4]);if(!state.visitedCamps.includes(1))state.visitedCamps.unshift(1);state.completedQuests=ids(src.completedQuests,[1,2,3]);
- state.opened=Array.isArray(src.opened)?[...new Set(src.opened.filter(x=>typeof x==='string'&&/^(crate-[1-4]-[0-7]|secret-[1-3])$/.test(x)))]:[];state.found=Array.isArray(src.found)?[...new Set(src.found.filter(x=>typeof x==='string'&&/^cache-[1-3]-[01]$/.test(x)))]:[];
- state.runeDiscoveries=ids(src.runeDiscoveries,RUNES.map(r=>r.id));state.build=cleanBuild(src.build,playerRank(),state.runeDiscoveries);state.owned=[...new Set(['blade',...ids(src.owned,weapons.map(w=>w.id))])];state.equipped=state.owned.includes(src.equipped)?src.equipped:'blade';state.hp=Number.isFinite(src.hp)?clamp(src.hp,1,maxHp()):maxHp();state.totalLanterns=state.lit.length;state.totalCrates=state.opened.length;state.totalKeepsakes=state.found.length;state.history=state.defeated.map(level=>({level}));state.win=state.defeated.includes(4)&&state.lit.length===3;
- let target=/^d[1-4]$/.test(src.scene)?src.scene:'overworld';if(target!=='overworld'&&!canEnter(Number(target.slice(1))))target='overworld';
- const pos=target===src.scene?{x:src.x,y:src.y}:point(18,55);enterScene(target,pos,false);if(src.bossActive&&scene!=='overworld'&&!state.bossDefeated&&state.puzzles['d'+worldStage].done){state.bossActive=true;spawnBoss();if(boss.mode==='eclipse')raiseEclipse(boss);updateHud()}
+ state.visitedCamps=ids(src.visitedCamps,[1,2,3,4,5,6,7]);if(!state.visitedCamps.includes(1))state.visitedCamps.unshift(1);state.completedQuests=ids(src.completedQuests,[1,2,3,4,5,6]);state.landmarks=Array.isArray(src.landmarks)?[...new Set(src.landmarks.filter(id=>typeof id==='string'&&/^landmark-[1-7]-[0-5]$/.test(id)))]:[];
+ state.opened=Array.isArray(src.opened)?[...new Set(src.opened.filter(x=>typeof x==='string'&&/^(crate-[1-7]-(?:[0-9]|1[0-6])|secret-[1-6])$/.test(x)))]:[];state.found=Array.isArray(src.found)?[...new Set(src.found.filter(x=>typeof x==='string'&&/^cache-[1-6]-[01]$/.test(x)))]:[];
+ state.runeDiscoveries=ids(src.runeDiscoveries,RUNES.map(r=>r.id));state.build=cleanBuild(src.build,playerRank(),state.runeDiscoveries);state.owned=[...new Set(['blade',...ids(src.owned,weapons.map(w=>w.id))])];state.equipped=state.owned.includes(src.equipped)?src.equipped:'blade';state.hp=Number.isFinite(src.hp)?clamp(src.hp,1,maxHp()):maxHp();state.totalLanterns=state.lit.length;state.totalCrates=state.opened.length;state.totalKeepsakes=state.found.length;state.history=state.defeated.map(level=>({level}));state.win=state.defeated.includes(7)&&state.lit.length===6;
+ let target=/^d[1-7]$/.test(src.scene)?src.scene:'overworld';if(target!=='overworld'&&!canEnter(Number(target.slice(1))))target='overworld';
+ const pos=target===src.scene?{x:src.x,y:src.y}:point(...START_XY);enterScene(target,pos,false);if(src.bossActive&&scene!=='overworld'&&!state.bossDefeated&&state.puzzles['d'+worldStage].done){state.bossActive=true;spawnBoss();if(boss.mode==='eclipse')raiseEclipse(boss);updateHud()}
 }
 function save(){if(!state||mode==='title'||!player)return;state.x=player.x;state.y=player.y;state.scene=scene;state.fogs[scene]=state.fog;state.sceneDrops[scene]=state.drops;try{localStorage.setItem(SAVE,JSON.stringify(state));saved=state;dirty=false;saveFailed=false}catch{if(!saveFailed){saveFailed=true;toast('Save unavailable on this device. Your current session is still playable.')}}}
 function enterScene(target,pos,persist=true){
@@ -332,10 +449,10 @@ function enterScene(target,pos,persist=true){
  configureWorld(state.seed,target);state.scene=scene;state.level=worldStage;state.bossActive=false;state.bossDefeated=scene!=='overworld'&&state.defeated.includes(worldStage);
  const f=state.fogs[scene];state.fog=Array.isArray(f)&&f.length===FW*FH?f.map(v=>v?1:0):Array(FW*FH).fill(0);
  const drops=state.sceneDrops[scene];state.drops=Array.isArray(drops)?drops.filter(d=>d&&Number.isFinite(d.x)&&Number.isFinite(d.y)&&landAt(d.x,d.y)&&Number.isSafeInteger(d.amount)&&d.amount>0&&d.amount<=1000):[];
- const fallback=scene==='overworld'?{x:18*TILE,y:55*TILE+64}:{x:camp.x,y:camp.y-64},at=pos&&isWalkable(pos.x,pos.y)&&(scene!=='overworld'||regionIndex(pos.x,pos.y)<=progressStage())?pos:fallback;
+ const fallback=scene==='overworld'?{x:START_XY[0]*TILE,y:START_XY[1]*TILE+64}:{x:camp.x,y:camp.y-64},at=pos&&isWalkable(pos.x,pos.y)&&(scene!=='overworld'||stageAccessible(regionIndex(pos.x,pos.y)))?pos:fallback;
  player={...at,dir:1,walk:0,moving:false};cam={x:player.x,y:player.y};enemies=makeEnemies();projectiles=[];effects=[];boss=null;attackCooldown=0;attackFlash=0;hurtCooldown=1.5;aimAngle=0;dashTimer=0;stamina=100;poisonTimer=0;poisonTick=0;lastCombatHud='';reveal();updateHud();updateCombatHud();if(persist){setMode('play');save()}
 }
-function canEnter(stage){if(stage===4)return state.lit.length===3&&state.gates.includes('eclipsepass')&&hasAbility('flameward');return (stage===1||state.gates.includes(GATES[stage-2].id))&&!!state.puzzles['o'+stage]?.done}
+function canEnter(stage){return stage>=1&&stage<=REGION_COUNT&&stageAccessible(stage)&&!!state.puzzles['o'+stage]?.done&&(stage!==7||state.lit.length===6&&hasAbility('rootlight'))}
 function travelDungeon(stage){if(scene!=='overworld'||!canEnter(stage))return false;enterScene('d'+stage,{x:78*TILE,y:92*TILE});toast(CHAPTERS[stage-1].dungeon+' · Read the keeper’s inscription.');return true}
 function exitDungeon(){if(scene==='overworld')return false;const stage=worldStage,r=REGION_LAYOUT[stage-1];enterScene('overworld',{x:r.portal[0]*TILE,y:r.portal[1]*TILE+45});toast(CHAPTERS[stage-1].name+' · Back on the surface');return true}
 
@@ -344,28 +461,27 @@ window.addEventListener('resize',resize);window.visualViewport?.addEventListener
 load(saved||newState());
 $('continue').hidden=!saved;try{$('legacyNotice').hidden=!!saved||!localStorage.getItem('lantern-wilds-v1')}catch{}
 function setMode(m){mode=m;clearPadActions();keys.clear();attackHeld=false;resetStick();$('hud').hidden=m==='title'||m!=='play'&&returnMode==='title';$('overlay').hidden=m==='play';$('titlePanel').hidden=m!=='title';$('panel').hidden=m==='title'||m==='play';if(m!=='play')$('near').hidden=true}
-function start(s){$('legacyNotice').hidden=true;load(s);setMode('play');save();if(state.win){showVictory()}else if(!state.introSeen){state.introSeen=true;save();showChapterIntro()}else toast(sceneName()+' · '+objectiveText());}
+function start(s){$('legacyNotice').hidden=true;load(s);setMode('play');save();if(state.win){showVictory()}else if(!state.introSeen){state.introSeen=true;save();showChapterIntro()}else if(state.expandedMigration){state.expandedMigration=false;save();toast('World expanded! Your first three lanterns and gear are preserved. Open the Journal for your next objective.')}else toast(sceneName()+' · '+objectiveText());}
 $('start').onclick=()=>{if(saved){openPanel('Start a new journey?','A NEW BEGINNING','<p>Your current journey will be replaced only if you confirm.</p><div class="panel-actions"><button class="primary" id="confirmNew">Start new journey <span>→</span></button><button class="secondary" id="cancelNew">Keep current journey</button></div>','title');$('confirmNew').onclick=()=>start(newState());$('cancelNew').onclick=()=>setMode('title');}else start(newState())};
 $('continue').onclick=()=>start(saved);
 
 
-function percent(){return Math.min(100,Math.round(100*landCells.filter(i=>state.fog[i]).length/landCells.length))}
+function percent(){return Math.min(100,Math.round(100*landCells.filter(i=>state.fog[i]).length/Math.max(1,landCells.length)))}
 function reveal(actor=player){let changed=false;const fx=actor.x/(TILE*FOG),fy=actor.y/(TILE*FOG);for(let y=Math.max(0,Math.floor(fy)-2);y<Math.min(FH,Math.floor(fy)+3);y++)for(let x=Math.max(0,Math.floor(fx)-2);x<Math.min(FW,Math.floor(fx)+3);x++){if(Math.hypot(x+.5-fx,y+.5-fy)<1.48&&!state.fog[y*FW+x]){state.fog[y*FW+x]=1;changed=true}}if(changed)dirty=true;return changed}
 function objectiveText(){
  if(state.win)return 'The dawn is restored. Explore freely.';
- if(scene!=='overworld'){if(state.bossActive)return 'Defeat '+chapter().guardian+'.';if(state.bossDefeated)return worldStage===4?'The dawn is restored.':hasLantern(worldStage)?'Return to the surface.':'Light '+chapter().lantern+' beyond the guardian.';return state.puzzles['d'+worldStage].done?'Enter the guardian chamber.':'Solve '+PUZZLES['d'+worldStage].name+'. Read the inscription.';}
+ if(scene!=='overworld'){if(state.bossActive)return 'Defeat '+chapter().guardian+'.';if(state.bossDefeated)return worldStage===7?'The dawn is restored.':hasLantern(worldStage)?'Return to the surface.':'Light '+chapter().lantern+' beyond the guardian.';return state.puzzles['d'+worldStage].done?'Enter the guardian chamber.':'Solve '+PUZZLES['d'+worldStage].name+'. Read the inscription.';}
  const stage=progressStage();if(!hasAbility('resonance'))return 'Find Keeper Sable to learn Resonance.';
  if(stage>1&&!state.gates.includes(GATES[stage-2].id))return 'Open '+GATES[stage-2].name+' with '+ABILITIES[GATES[stage-2].ability].name+'.';
- if(stage===4)return 'Enter Eclipse Spire. Defeat the Harbinger.';
  if(!state.puzzles['o'+stage].done)return 'Solve '+PUZZLES['o'+stage].name+' to open '+CHAPTERS[stage-1].dungeon+'.';
- return 'Enter '+CHAPTERS[stage-1].dungeon+' and restore its lantern.';
+ return stage===7?'Enter Eclipse Spire and defeat the Harbinger.':'Enter '+CHAPTERS[stage-1].dungeon+' and restore its lantern.';
 }
 function updateHud(){
  $('region').textContent=regionAt(player.x,player.y);$('mapIsland').textContent=sceneName().toUpperCase();updateCombatHud();
 }
 
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('visible');toastTimer=3.0}
-function isWalkable(x,y){if(x<12||y<12||x>W-12||y>H-12)return false;for(const [a,b] of [[0,0],[7,0],[-7,0],[0,7],[0,-7]])if(!landAt(x+a,y+b)||adventureBlocked(x+a,y+b))return false;
+function isWalkable(x,y,ignoreAccess=false){if(x<12||y<12||x>W-12||y>H-12)return false;for(const [a,b] of [[0,0],[7,0],[-7,0],[0,7],[0,-7]])if(!landAt(x+a,y+b)||adventureBlocked(x+a,y+b,ignoreAccess))return false;
  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const arr=blockerGrid.get((Math.floor(x/64)+dx)+','+(Math.floor(y/64)+dy))||[];for(const o of arr)if(Math.abs(x-o.x)<19&&Math.abs(y-o.y)<19&&Math.hypot(x-o.x,y-o.y)<o.r+5)return false}return true}
 const keys=new Set();let joy={x:0,y:0,id:null};
 function resetStick(){joy={x:0,y:0,id:null};$('stick').style.transform='none'}
@@ -384,8 +500,9 @@ let returnMode='play';
 function openPanel(title,eyebrow,html,from='play',m='dialog'){returnMode=from;setMode(m);$('panelTitle').textContent=title;$('panelEyebrow').textContent=eyebrow;$('panelContent').innerHTML=html;$('panel').scrollTop=0;$('close').focus({preventScroll:true});if(from!=='title')save()}
 function closePanel(){setMode(returnMode);document.activeElement?.blur();if(mode==='play')updateNearby()}
 $('close').onclick=closePanel;
-function showMap(){if(mode!=='play')return;openPanel(sceneName(),'EXPLORER’S MAP','<canvas id="bigMap" class="world-map" width="780" height="550" aria-label="Map of '+sceneName()+'"></canvas><div class="map-legend"><span>● You</span><span>◆ Dungeon / lantern</span><span>■ Camp / shop</span><span>✦ Mechanism / keeper</span><span>▰ Locked gate</span></div><p class="note">'+(scene==='overworld'?'Explore the paths and discover each region. Gate symbols show open and locked passages. Return after learning new abilities to uncover hidden caches.':'The guardian door opens only after solving the chamber puzzle. The exit leads back to the same overworld entrance.')+' World seed: '+state.seed+'.</p>','play','map');drawMap($('bigMap').getContext('2d'),true)}
-function showJournal(){if(mode!=='play')return;const skills=Object.entries(ABILITIES).map(([id,a])=>'<div class="journal-entry'+(hasAbility(id)?'':' locked')+'"><div class="journal-icon">'+(hasAbility(id)?'✦':'◇')+'</div><div><h3>'+a.name+'</h3><p>'+a.desc+'</p></div></div>').join('');const regions=CHAPTERS.map((ch,i)=>'<div class="journal-entry'+(i<3&&hasLantern(i+1)||i===3&&state.win?'':' locked')+'"><div class="journal-icon">'+(i<3&&hasLantern(i+1)||i===3&&state.win?'✦':'◇')+'</div><div><h3>'+ch.name+' · '+ch.dungeon+'</h3><p>'+ (i<3?(hasLantern(i+1)?'Lantern restored.':state.defeated.includes(i+1)?'Guardian defeated — light its lantern.':state.puzzles['o'+(i+1)].done?'Entrance opened.':'Entrance puzzle unsolved.'):(state.win?'Harbinger defeated.':'Requires all three lanterns.'))+'</p></div></div>').join('');openPanel('The field journal','YOUR JOURNEY','<div class="journal-objective"><div class="eyebrow">CURRENT OBJECTIVE</div><p>'+objectiveText()+'</p><div class="journal-meta">'+state.lit.length+' / 3 lanterns restored · '+percent()+'% of this area explored</div></div><h3>Lanterns and regions</h3>'+regions+'<h3>Keeper arts</h3>'+skills+'<h3>Side quests</h3>'+SIDE_QUESTS.map((q,i)=>'<div class="journal-entry'+(state.completedQuests.includes(i+1)?'':' locked')+'"><div class="journal-icon">✧</div><div><h3>'+q.name+'</h3><p>'+q.npc+' · '+(state.completedQuests.includes(i+1)?'Completed':state.found.filter(id=>id.startsWith('cache-'+(i+1)+'-')).length+' / 2 keepsakes')+'</p></div></div>').join('')+'<h3>Discoveries</h3><p>'+state.opened.length+' chests and caches opened · '+state.found.length+' keepsakes · '+state.kills+' enemies defeated · '+formatTime(state.playSeconds)+' played</p>','play','journal')}
+function showMap(){if(mode!=='play')return;openPanel(sceneName(),'EXPLORER’S MAP','<canvas id="bigMap" class="world-map" width="900" height="720" aria-label="Map of '+sceneName()+'"></canvas><div class="map-legend"><span>● You</span><span>◆ Dungeon / lantern</span><span>■ Camp / shop</span><span>✦ Mechanism / keeper</span><span>◉ Surveyed landmark</span><span>▰ Locked gate</span></div><div class="map-controls"><button class="secondary" id="mapZoom">Show local detail</button>'+(scene==='overworld'?'<button class="secondary" id="mapAtlas">Illustrated atlas</button>':'')+'</div><p class="note">'+(scene==='overworld'?'Explore branching trails and discover each region. Gate symbols show open and locked passages. Return after learning new abilities to uncover hidden caches.':'The guardian door opens only after solving the chamber puzzle. The exit leads back to the same overworld entrance.')+'</p>','play','map');let detail=false;const ctx=$('bigMap').getContext('2d');drawMap(ctx,true,detail);$('mapZoom').onclick=()=>{detail=!detail;$('mapZoom').textContent=detail?'Show full map':'Show local detail';drawMap(ctx,true,detail)};if(scene==='overworld')$('mapAtlas').onclick=()=>showAtlas()}
+function showAtlas(){openPanel('The seven regions','ILLUSTRATED ATLAS','<img class="atlas-art" src="world-atlas.webp" alt="Six vast biomes surrounding the smaller Mount Eclipse, with forests, deserts, frozen mountains, marshes and volcanic ruins."><p class="note">An artist’s overview of the continent. Use the explorer’s map for accurate paths, gates and your position.</p><div class="panel-actions"><button class="primary" id="atlasBack">Back to explorer’s map</button></div>','play','map');$('atlasBack').onclick=()=>{closePanel();showMap()}}
+function showJournal(){if(mode!=='play')return;const skills=Object.entries(ABILITIES).map(([id,a])=>'<div class="journal-entry'+(hasAbility(id)?'':' locked')+'"><div class="journal-icon">'+(hasAbility(id)?'✦':'◇')+'</div><div><h3>'+a.name+'</h3><p>'+a.desc+'</p></div></div>').join('');const regions=CHAPTERS.map((ch,i)=>'<div class="journal-entry'+(i<6&&hasLantern(i+1)||i===6&&state.win?'':' locked')+'"><div class="journal-icon">'+(i<6&&hasLantern(i+1)||i===6&&state.win?'✦':'◇')+'</div><div><h3>'+ch.name+' · '+ch.dungeon+'</h3><p>'+ (i<6?(hasLantern(i+1)?'Lantern restored.':state.defeated.includes(i+1)?'Guardian defeated — light its lantern.':state.puzzles['o'+(i+1)].done?'Entrance opened.':'Entrance puzzle unsolved.'):(state.win?'Harbinger defeated.':'Requires all six lanterns.'))+'</p></div></div>').join('');openPanel('The field journal','YOUR JOURNEY','<div class="journal-objective"><div class="eyebrow">CURRENT OBJECTIVE</div><p>'+objectiveText()+'</p><div class="journal-meta">'+state.lit.length+' / 6 lanterns restored · '+percent()+'% of this area explored</div></div><h3>Lanterns and regions</h3>'+regions+'<h3>Keeper arts</h3>'+skills+'<h3>Side quests</h3>'+SIDE_QUESTS.map((q,i)=>'<div class="journal-entry'+(state.completedQuests.includes(i+1)?'':' locked')+'"><div class="journal-icon">✧</div><div><h3>'+q.name+'</h3><p>'+q.npc+' · '+(state.completedQuests.includes(i+1)?'Completed':state.found.filter(id=>id.startsWith('cache-'+(i+1)+'-')).length+' / 2 keepsakes')+'</p></div></div>').join('')+'<h3>Discoveries</h3><p>'+state.opened.length+' chests and caches opened · '+state.found.length+' keepsakes · '+state.landmarks.length+' / 39 landmarks surveyed · '+state.kills+' enemies defeated · '+formatTime(state.playSeconds)+' played</p>','play','journal')}
 const GUIDE=[['Move','WASD / arrows','Touch joystick','Left stick / D-pad'],['Attack','Space / mouse click','Attack','X / □'],['Interact','E','Interact','A / ×'],['Dodge','Shift','Dash','B / ○'],['Potion','Q','Heal','Y / △'],['Map','M','Minimap','LB / L1'],['Journal','J','Journal','LT / L2'],['Inventory','I','Gear','RB / R1'],['Skills & runes','K','Skills','RT / R2'],['Pause / back','Esc','Pause / close','Menu / Options; B / ○']];
 function showGuide(from='title'){
  const rows=GUIDE.map(([action,k,t,g])=>'<div class="guide-row"><b>'+action+'</b>Keyboard: '+k+'<br>Touch: '+t+'<br>Controller: '+g+'</div>').join('');
@@ -412,32 +529,34 @@ function pause(){
 $('titleHelp').onclick=()=>showGuide('title');$('titleFullscreen').onclick=()=>toggleFullscreen('title');$('titleTouch').onclick=()=>showTouchEditor('title');$('titleAudio').onclick=()=>showAudioSettings('title');$('titleController').onclick=()=>showControllerSettings('title');
 
 function nearbyPrompt(p){
- if(p.type==='bossSeal')return 'Cleanse tidal seal';if(p.type==='eclipseBrazier')return 'Kindle with Flameward';if(p.type==='mechanism')return hasAbility(PUZZLES[p.puzzle].ability)?'Use '+ABILITIES[PUZZLES[p.puzzle].ability].name+' · '+p.name:'Inspect '+p.name;
+ if(p.type==='bossSeal')return 'Cleanse '+p.name.toLowerCase();if(p.type==='landmark')return 'Explore '+p.name;if(p.type==='eclipseBrazier')return 'Kindle with Flameward';if(p.type==='mechanism')return hasAbility(PUZZLES[p.puzzle].ability)?'Use '+ABILITIES[PUZZLES[p.puzzle].ability].name+' · '+p.name:'Inspect '+p.name;
  if(p.type==='mentor')return 'Speak to Keeper Sable';if(p.type==='quest')return 'Speak to '+p.name;if(p.type==='clue')return 'Read inscription';if(p.type==='gate')return gateOpen(p)?p.name+' · Open':'Inspect '+p.name;if(p.type==='entrance')return canEnter(p.stage)?'Enter '+p.name:'Inspect sealed entrance';if(p.type==='exit')return p.name;if(p.type==='door')return 'Inspect guardian door';if(p.type==='secret')return 'Inspect '+p.name;
  if(p.type==='crate')return 'Open '+p.name;if(p.type==='cache')return 'Inspect keepsake';if(p.type==='relic')return hasLantern(p.stage)?'Read '+p.name:state.defeated.includes(p.stage)?'Light '+p.name:'Lantern sealed';if(p.type==='sanctuary')return state.bossDefeated?'Guardian defeated':'Challenge '+chapter().guardian;if(p.type==='shop')return 'Browse weapons';if(p.type==='fortune')return 'Visit fortune table';return 'Rest / read camp sign';
 }
 function updateNearby(){nearby=null;let d=Infinity;const special=boss?.shield==='seals'?boss.seals.filter(q=>!q.done):boss?.shield==='eclipse'?[boss.brazier]:[];for(const p of [...places,...special]){if(!p||p.type==='cache'&&state.found.includes(p.id)||['crate','secret'].includes(p.type)&&state.opened.includes(p.id)||p.type==='sanctuary'&&(state.bossActive||state.bossDefeated))continue;const dd=dist(player,p);const radius=p.type==='bossSeal'||p.type==='eclipseBrazier'?50:59;if(dd<d&&dd<radius){d=dd;nearby=p}}$('near').hidden=!nearby||mode!=='play';if(nearby)$('nearText').textContent=nearbyPrompt(nearby)}
-function puzzleSummary(id){const def=PUZZLES[id],p=state.puzzles[id];if(p.done)return 'Solved — passage opened.';if(def.kind==='sequence')return 'Sequence: '+(p.values.map(i=>def.labels[i]).join(' → ')||'Not started')+' · '+p.values.length+'/'+def.target.length;if(def.kind==='mirrors')return p.values.map((n,i)=>def.labels[i]+' '+DIRECTION[n]).join(' · ');return p.values.map((n,i)=>def.labels[i]+': '+(n?'Lit':'Dark')).join(' · ')}
+function puzzleSummary(id){const def=PUZZLES[id],p=state.puzzles[id];if(p.done)return 'Solved — passage opened.';if(def.kind==='sequence')return 'Sequence: '+(p.values.map(i=>def.labels[i]).join(' → ')||'Not started')+' · '+p.values.length+'/'+def.target.length;if(def.kind==='balance')return p.values.map((n,i)=>def.labels[i]+': '+n+' / '+def.target[i]).join(' · ');if(def.kind==='mirrors')return p.values.map((n,i)=>def.labels[i]+' '+DIRECTION[n]).join(' · ');return p.values.map((n,i)=>def.labels[i]+': '+(n?'Lit':'Dark')).join(' · ')}
 function showClue(id){const def=PUZZLES[id];openPanel(def.name,'KEEPER’S INSCRIPTION','<div class="puzzle-instruction"><b>Goal</b><p>'+def.hint+'</p></div>'+(def.links?'<div class="puzzle-links">'+def.links.map((v,i)=>'<div><b>'+def.labels[i]+'</b><span>⇄ '+v.map(n=>def.labels[n]).join(' + ')+'</span></div>').join('')+'</div>':'')+'<p class="note">Required art: '+ABILITIES[def.ability].name+(hasAbility(def.ability)?' · Learned':' · Not learned')+'</p><div class="puzzle-info">'+puzzleSummary(id)+'</div><div class="panel-actions"><button class="primary" id="readDone">Continue exploring</button>'+(state.puzzles[id].done?'':'<button class="secondary" id="resetPuzzle">Reset puzzle</button>')+'</div>');$('readDone').onclick=closePanel;if(!state.puzzles[id].done)$('resetPuzzle').onclick=()=>{state.puzzles[id]=blankPuzzles()[id];save();closePanel();toast('Puzzle reset. '+def.hint)}}
 function useMechanism(p){
  const def=PUZZLES[p.puzzle],q=state.puzzles[p.puzzle];if(!def||!q||dist(player,p)>60)return false;if(!hasAbility(def.ability)){toast('Requires '+ABILITIES[def.ability].name+'. Read the inscription or explore other regions.');return false}if(q.done){toast('This puzzle is already solved.');return false}
- playSound("mechanism");if(def.kind==='sequence'){if(p.index!==def.target[q.values.length]){q.values=[];toast('Wrong '+(p.puzzle==='o3'?'valve':p.puzzle==='d4'?'flame':'tone')+'. Sequence reset. Read the inscription to review the clue.')}else q.values.push(p.index)}
+ playSound("mechanism");if(def.kind==='sequence'){if(p.index!==def.target[q.values.length]){q.values=[];toast('Wrong '+(p.puzzle==='o3'?'valve':p.puzzle==='d7'?'flame':'mechanism')+'. Sequence reset. Read the inscription to review the clue.')}else q.values.push(p.index)}
  else if(def.kind==='clear')q.values[p.index]=1;
  else if(def.kind==='linked'){for(const i of def.links[p.index])q.values[i]^=1}
  else if(def.kind==='mirrors')q.values[p.index]=(q.values[p.index]+1)%4;
+ else if(def.kind==='balance'){for(const i of def.links[p.index])q.values[i]=(q.values[i]+1)%4}
  q.done=q.values.length===def.target.length&&q.values.every((n,i)=>n===def.target[i]);if(q.done){const reward=p.puzzle[0]==='d'?90:45;gainXP(reward*def.stage);state.coins+=reward*def.stage;toast(def.name+' solved! The passage is open.');}else if(def.kind!=='sequence'||q.values.length)toast(puzzleSummary(p.puzzle));effects.push({kind:'burst',x:p.x,y:p.y-10,life:.55,max:.55,color:'#f2dc98'});updateHud();save();return true;
 }
 function openGate(p){if(!p||p.type!=='gate'||dist(player,p)>60)return false;if(gateOpen(p)){toast(p.name+' is open.');return true}if(!hasAbility(p.ability)||!hasLantern(p.stage)){toast('Sealed. Defeat the '+CHAPTERS[p.stage-1].guardian+' and light its lantern to gain '+ABILITIES[p.ability].name+'.');return false}state.gates.push(p.id);gainXP(55*p.stage);updateHud();save();toast(p.name+' unlocked! A new region awaits.');return true}
-function lightLantern(p){if(scene!=='d'+p.stage||!state.defeated.includes(p.stage)||dist(player,p)>60){toast('Defeat the guardian before lighting the lantern.');return false}if(!hasLantern(p.stage)){playSound("lantern","music");state.lit.push(p.id);state.totalLanterns=state.lit.length;state.coins+=150*p.stage;gainXP(150*p.stage);state.hp=maxHp();addPotions(null,2);updateHud();save();openPanel(p.name,'LANTERN RESTORED · '+state.lit.length+' / 3',lanternAnimation(p.stage,p.color)+'<p>'+p.story+'</p><p>Keeper art learned: <b>'+ABILITIES[CHAPTERS[p.stage-1].ability].name+'</b>. '+ABILITIES[CHAPTERS[p.stage-1].ability].desc+'</p><div class="chapter-next"><span>NEXT REGION</span><h3>'+CHAPTERS[p.stage].name+'</h3><p>Return to the surface and open '+GATES[p.stage-1].name+'.</p></div><div class="panel-actions"><button class="primary" id="lanternDone">Continue journey <span>→</span></button><button class="secondary" id="returnSurface">Return to surface</button></div>');$('lanternDone').onclick=closePanel;$('returnSurface').onclick=exitDungeon;return true}toast(p.name+' burns brightly.');return true}
+function lightLantern(p){if(scene!=='d'+p.stage||!state.defeated.includes(p.stage)||dist(player,p)>60){toast('Defeat the guardian before lighting the lantern.');return false}if(!hasLantern(p.stage)){playSound("lantern","music");state.lit.push(p.id);state.totalLanterns=state.lit.length;state.coins+=150*p.stage;gainXP(150*p.stage);state.hp=maxHp();addPotions(null,2);updateHud();save();openPanel(p.name,'LANTERN RESTORED · '+state.lit.length+' / 6',lanternAnimation(p.stage,p.color)+'<p>'+p.story+'</p><p>Keeper art learned: <b>'+ABILITIES[CHAPTERS[p.stage-1].ability].name+'</b>. '+ABILITIES[CHAPTERS[p.stage-1].ability].desc+'</p><div class="chapter-next"><span>NEXT REGION</span><h3>'+CHAPTERS[p.stage].name+'</h3><p>Return to the surface and open '+GATES[p.stage-1].name+'.</p></div><div class="panel-actions"><button class="primary" id="lanternDone">Continue journey <span>→</span></button><button class="secondary" id="returnSurface">Return to surface</button></div>');$('lanternDone').onclick=closePanel;$('returnSurface').onclick=exitDungeon;return true}toast(p.name+' burns brightly.');return true}
 function interact(){
  if(mode!=='play')return;updateNearby();const p=nearby;if(!p){toast('Move closer to a keeper, gate, mechanism or chest.');return}
  if(p.type==='bossSeal'){cleanseSeal(player,p.id);return}if(p.type==='eclipseBrazier'){kindleEclipse(p);return}
  if(p.type==='shop'){showShop();return}if(p.type==='fortune'){showFortune();return}
  if(p.type==='mentor'){const fresh=!hasAbility('resonance');if(fresh){state.abilities.push('resonance');gainXP(45);state.coins+=80;updateHud();save()}openPanel('Keeper Sable',fresh?'KEEPER ART LEARNED':'THE FOREST KEEPER','<div class="lore-symbol">✧</div><p>“Listen, wayfarer. The songstones remember what the darkness took. Use Resonance by standing near a stone and pressing Interact.”</p><p>The old shrine sings of a leaf before the sun. Follow the road to the two songstones, and the Rootbound Sanctum will open.</p><div class="panel-actions"><button class="primary" id="mentorDone">'+(fresh?'Learned Resonance':'Continue')+'</button></div>');$('mentorDone').onclick=closePanel;return}
  if(p.type==='quest'){showSideQuest(p);return}
+ if(p.type==='landmark'){const fresh=!state.landmarks.includes(p.id);if(fresh){state.landmarks.push(p.id);gainXP(18*p.stage);state.coins+=10*p.stage;save()}openPanel(p.name,fresh?'LANDMARK DISCOVERED':'LANDMARK','<div class="lore-symbol">✧</div><p>'+p.story+'</p><p class="note">'+(fresh?'Surveyed and recorded on your map. +'+(18*p.stage)+' XP and '+(10*p.stage)+' coins.':'Already surveyed.')+'</p><div class="panel-actions"><button class="primary" id="landmarkDone">Continue exploring</button></div>');$('landmarkDone').onclick=closePanel;return}
  if(p.type==='clue'||p.type==='door'){showClue(p.puzzle);return}
  if(p.type==='mechanism'){useMechanism(p);return}if(p.type==='gate'){openGate(p);return}
- if(p.type==='entrance'){if(!canEnter(p.stage)){if(p.stage<=3)showClue('o'+p.stage);else toast('Restore all three lanterns and open Eclipse Gate first.');return}travelDungeon(p.stage);return}
+ if(p.type==='entrance'){if(!canEnter(p.stage)){if(stageAccessible(p.stage))showClue('o'+p.stage);else toast(p.stage===7?'Restore all six lanterns and open Eclipse Gate first.':'The region is sealed. Follow the Journal.');return}travelDungeon(p.stage);return}
  if(p.type==='exit'){exitDungeon();return}
  if(p.type==='secret'){if(!hasAbility(p.ability)){toast('Requires '+ABILITIES[p.ability].name+'. Return when you learn it.');return}playSound("coins");state.opened.push(p.id);state.totalCrates++;state.coins+=p.coins;addPotions(null,1);discoverRune(p.rune);gainXP(p.stage*100);updateCombatHud();save();openPanel(p.name,'HIDDEN CACHE','<div class="lore-symbol">◆</div><p>+ '+p.coins+' coins · '+runeById(p.rune).name+' discovery · supplies</p><div class="panel-actions"><button class="primary" id="secretDone">Continue exploring</button></div>');$('secretDone').onclick=closePanel;return}
  if(p.type==='crate'){openCrate(p);return}
@@ -448,34 +567,46 @@ function interact(){
 }
 
 function showSideQuest(p){const stage=p.stage,def=SIDE_QUESTS[stage-1],found=state.found.filter(id=>id.startsWith('cache-'+stage+'-')).length,done=state.completedQuests.includes(stage);openPanel(def.npc,'SIDE QUEST · '+def.name,'<div class="lore-symbol">✧</div><p>'+def.story+'</p><div class="puzzle-info">'+(done?'Completed':found+' / 2 keepsakes discovered')+'</div><p class="note">Reward: '+def.reward+' coins and '+stage*100+' XP.</p><div class="panel-actions"><button class="primary" id="questDone">'+(!done&&found===2?'Claim reward':'Continue exploring')+'</button></div>');$('questDone').onclick=()=>{if(!done&&found===2&&!state.completedQuests.includes(stage)){state.completedQuests.push(stage);state.coins+=def.reward;gainXP(stage*100);save();updateCombatHud();closePanel();toast(def.name+' completed! +'+def.reward+' coins')}else closePanel()}}
-function showCamp(p){state.hp=maxHp();if(scene==='overworld'&&!state.visitedCamps.includes(p.stage))state.visitedCamps.push(p.stage);updateCombatHud();save();const destinations=scene==='overworld'?camps.filter(q=>q.stage!==p.stage&&state.visitedCamps.includes(q.stage)&&(q.stage===1||state.gates.includes(GATES[q.stage-2].id))):[];openPanel(p.name,'SAFE CAMP','<p>'+objectiveText()+'</p><p>Rest here to recover health. Check the map, journal, or skill tree. '+(scene==='overworld'?'The merchant is to the west. Discover other camps to unlock return journeys.':'The exit is to the south. The ancient chest near this checkpoint holds useful gear.')+'</p><div class="panel-actions"><button class="primary" id="campDone">Rested — continue</button>'+destinations.map(q=>'<button class="secondary" id="travel-camp-'+q.stage+'">Travel to '+q.name+'</button>').join('')+'</div>');$('campDone').onclick=closePanel;for(const q of destinations)$('travel-camp-'+q.stage).onclick=()=>{player.x=q.x;player.y=q.y+64;cam.x=player.x;cam.y=player.y;projectiles=[];effects=[];hurtCooldown=1.5;reveal();updateHud();closePanel();save();toast('Arrived at '+q.name)}}
+function showCamp(p){state.hp=maxHp();if(scene==='overworld'&&!state.visitedCamps.includes(p.stage))state.visitedCamps.push(p.stage);updateCombatHud();save();const destinations=scene==='overworld'?camps.filter(q=>q.stage!==p.stage&&state.visitedCamps.includes(q.stage)&&(q.stage===1||state.gates.includes(GATES[q.stage-2].id))):[];openPanel(p.name,'SAFE CAMP','<p>'+objectiveText()+'</p><p>Rest here to recover health. Check the map, journal, or skill tree. '+(scene==='overworld'?'Discover other camps to unlock return journeys.':'The exit is to the south. The ancient chest near this checkpoint holds useful gear.')+'</p><div class="panel-actions"><button class="primary" id="campDone">Rested — continue</button>'+destinations.map(q=>'<button class="secondary" id="travel-camp-'+q.stage+'">Travel to '+q.name+'</button>').join('')+'</div>');$('campDone').onclick=closePanel;for(const q of destinations)$('travel-camp-'+q.stage).onclick=()=>{player.x=q.x;player.y=q.y+64;cam.x=player.x;cam.y=player.y;projectiles=[];effects=[];hurtCooldown=1.5;reveal();updateHud();closePanel();save();toast('Arrived at '+q.name)}}
 function showBossBriefing(begin){
  openPanel(chapter().guardian,'THE GUARDIAN AWAKENS','<div class="lore-symbol">♜</div><p>'+chapter().story+'</p><p>'+chapter().bossHint+' Watch the attack warnings, dodge with Shift, and use healing potions with Q. Retreating resets the encounter.</p><div class="panel-actions"><button class="primary" id="challenge">Challenge guardian <span>→</span></button><button class="secondary" id="prepare">Prepare first</button></div>');
  $('challenge').onclick=()=>{closePanel();begin()};$('prepare').onclick=closePanel;
 }
 
-function drawMap(ctx,big=false){
- const w=ctx.canvas.width,h=ctx.canvas.height;const sx=w/W,sy=h/H;ctx.imageSmoothingEnabled=false;ctx.drawImage(baseMap,0,0,w,h);
- ctx.beginPath();for(let yy=0;yy<FH;yy++)for(let xx=0;xx<FW;xx++)if(!state.fog[yy*FW+xx])ctx.rect(xx*FOG*TILE*sx,yy*FOG*TILE*sy,FOG*TILE*sx,FOG*TILE*sy);ctx.fillStyle='#081e2b73';ctx.fill();
+function drawMap(ctx,big=false,detail=false){
+ const w=ctx.canvas.width,h=ctx.canvas.height,sw=sceneCols*TILE,sh=sceneRows*TILE,local=!big||detail,viewW=local?Math.min(sw,detail?2400:1500):sw,viewH=local?Math.min(sh,viewW*h/w):sh,sx=w/viewW,sy=h/viewH,ox=local?clamp(player.x-viewW/2,0,sw-viewW):0,oy=local?clamp(player.y-viewH/2,0,sh-viewH):0;ctx.save();ctx.clearRect(0,0,w,h);ctx.translate(-ox*sx,-oy*sy);ctx.imageSmoothingEnabled=false;ctx.drawImage(baseMap,0,0,sceneCols*3,sceneRows*3,0,0,sw*sx,sh*sy);
+ ctx.beginPath();for(let yy=0;yy<Math.ceil(sceneRows/FOG);yy++)for(let xx=0;xx<Math.ceil(sceneCols/FOG);xx++)if(!state.fog[yy*FW+xx])ctx.rect(xx*FOG*TILE*sx,yy*FOG*TILE*sy,FOG*TILE*sx,FOG*TILE*sy);ctx.fillStyle='#081e2bb8';ctx.fill();
  const visible=p=>state.fog[Math.floor(p.y/(FOG*TILE))*FW+Math.floor(p.x/(FOG*TILE))];
- if(scene==='overworld'&&big){for(let i=0;i<4;i++){const b=REGION_LAYOUT[i].bounds,x=(b[0]+b[2])/2*TILE*sx,y=(b[1]+3)*TILE*sy;ctx.font='bold 19px Georgia';ctx.fillStyle=i+1>progressStage()?'#bccace':'#f3e5c4';ctx.textAlign='center';ctx.fillText(CHAPTERS[i].name,x,y);ctx.font='bold 11px system-ui';ctx.fillText(i+1>progressStage()?'LOCKED':i<3&&hasLantern(i+1)?'LANTERN LIT':'REGION '+(i+1),x,y+17)}}
- for(const g of gates){const b=g.box.map(n=>n*TILE);rect(ctx,b[0]*sx,b[1]*sy,Math.max(3,(b[2]-b[0])*sx),Math.max(3,(b[3]-b[1])*sy),gateOpen(g)?'#7bd0ad':'#d18a78');if(big){const x=(b[0]+b[2])/2*sx,y=(b[1]+b[3])/2*sy;ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.strokeStyle='#17282d';ctx.lineWidth=3;ctx.strokeText(gateOpen(g)?'OPEN':'LOCKED',x,y+4);ctx.fillStyle='#f7e7c7';ctx.fillText(gateOpen(g)?'OPEN':'LOCKED',x,y+4)}}
- for(const p of places){if(['cache','clue','secret','crate'].includes(p.type)&&!visible(p))continue;if(p.type==='crate'&&state.opened.includes(p.id)||p.type==='cache'&&state.found.includes(p.id)||p.type==='secret'&&state.opened.includes(p.id))continue;
+ if(scene==='overworld'&&big&&!detail){for(let i=0;i<REGION_COUNT;i++){const xy=i===6?polar(10,-90):polar(86,ANGLES[i]),x=xy[0]*TILE*sx,y=xy[1]*TILE*sy;ctx.font='bold 17px Georgia';ctx.strokeStyle='#17282d';ctx.lineWidth=4;ctx.fillStyle=i+1>progressStage()?'#bccace':'#f3e5c4';ctx.textAlign='center';ctx.strokeText(CHAPTERS[i].name,x,y);ctx.fillText(CHAPTERS[i].name,x,y);ctx.font='bold 10px system-ui';ctx.fillText(i+1>progressStage()?'LOCKED':i<6&&hasLantern(i+1)?'LANTERN LIT':'REGION '+(i+1),x,y+15)}}
+ for(const g of gates){if(scene==='overworld'&&g.stage>progressStage()&&!gateOpen(g))continue;const b=g.box.map(n=>n*TILE);rect(ctx,b[0]*sx,b[1]*sy,Math.max(3,(b[2]-b[0])*sx),Math.max(3,(b[3]-b[1])*sy),gateOpen(g)?'#7bd0ad':'#d18a78');if(big){const x=(b[0]+b[2])/2*sx,y=(b[1]+b[3])/2*sy;ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.strokeStyle='#17282d';ctx.lineWidth=3;ctx.strokeText(gateOpen(g)?'OPEN':'LOCKED',x,y+4);ctx.fillStyle='#f7e7c7';ctx.fillText(gateOpen(g)?'OPEN':'LOCKED',x,y+4)}}
+ for(const p of places){if(scene==='overworld'&&!visible(p)&&!((p.stage===progressStage()||p.type==='mentor'&&progressStage()===1)&&['camp','entrance','mentor','mechanism'].includes(p.type)))continue;if(['cache','clue','secret','crate'].includes(p.type)&&!visible(p))continue;if(p.type==='crate'&&state.opened.includes(p.id)||p.type==='cache'&&state.found.includes(p.id)||p.type==='secret'&&state.opened.includes(p.id))continue;
   if(p.type==='gate'||p.type==='door')continue;const x=p.x*sx,y=p.y*sy,r=big?6:3;
-  if(['entrance','relic','sanctuary','exit'].includes(p.type)){const lit=p.type==='relic'&&hasLantern(p.stage)||p.type==='entrance'&&p.stage<=3&&hasLantern(p.stage)||p.type==='entrance'&&p.stage===4&&state.win;poly(ctx,[[x,y-r],[x+r,y],[x,y+r],[x-r,y]],lit?'#f4cb76':p.type==='exit'?'#9fdcc7':'#d6c6e7');}
+  if(['entrance','relic','sanctuary','exit'].includes(p.type)){const lit=p.type==='relic'&&hasLantern(p.stage)||p.type==='entrance'&&p.stage<=6&&hasLantern(p.stage)||p.type==='entrance'&&p.stage===7&&state.win;poly(ctx,[[x,y-r],[x+r,y],[x,y+r],[x-r,y]],lit?'#f4cb76':p.type==='exit'?'#9fdcc7':'#d6c6e7');}
   else if(['camp','shop','fortune','crate','cache','secret'].includes(p.type)){rect(ctx,x-r/2,y-r/2,r,r,p.type==='camp'?'#a6efaa':p.type==='secret'?'#aa99ee':'#e6bb7c')}
+  else if(p.type==='landmark'){if(state.landmarks.includes(p.id)){circle(ctx,x,y,r,'#c7c084');circle(ctx,x,y,Math.max(1,r-2),'#526e59')}}
   else if(['mechanism','mentor','quest'].includes(p.type)){circle(ctx,x,y,r,p.type==='mentor'||p.type==='quest'?'#ffeb9b':state.puzzles[p.puzzle].done?'#91dbb1':'#cbd5e0')}
-  if(big&&(['camp','entrance','relic','mentor','exit'].includes(p.type)||p.type==='quest'&&visible(p)||p.type==='mechanism'&&(scene!=='overworld'||p.stage===progressStage()))){ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.strokeStyle='#152a30';ctx.lineWidth=3;const label=p.type==='camp'?'Camp':p.name;const yy=y+(p.type==='camp'?-9:16);ctx.strokeText(label,x,yy);ctx.fillStyle='#f8efd2';ctx.fillText(label,x,yy)}
+  if(big&&(['camp','entrance','relic','mentor','exit'].includes(p.type)||p.type==='quest'&&visible(p)||p.type==='mechanism'&&(scene!=='overworld'||detail&&p.stage===progressStage()))){ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.strokeStyle='#152a30';ctx.lineWidth=3;const label=p.type==='camp'?'Camp':p.name;const yy=y+(p.type==='camp'?-9:16),lw=ctx.measureText(label)?.width||label.length*6.3,lx=scene==='overworld'&&!detail?clamp(x,lw/2+5,w-lw/2-5):x;ctx.strokeText(label,lx,yy);ctx.fillStyle='#f8efd2';ctx.fillText(label,lx,yy)}
  }
  if(boss&&state.bossActive){circle(ctx,boss.x*sx,boss.y*sy,big?5:3,boss.shield?'#bbdcf4':'#ec827b');for(const q of boss.seals||[])if(!q.done)circle(ctx,q.x*sx,q.y*sy,big?4:2,'#90e9f4');if(boss.shield==='eclipse'&&boss.brazier)circle(ctx,boss.brazier.x*sx,boss.brazier.y*sy,big?5:3,'#ffb96a')}
- circle(ctx,player.x*sx,player.y*sy,big?5:3,'#f7d58a');circle(ctx,player.x*sx,player.y*sy,big?2:1,'#fff6d8');
+ circle(ctx,player.x*sx,player.y*sy,big?5:3,'#f7d58a');circle(ctx,player.x*sx,player.y*sy,big?2:1,'#fff6d8');ctx.restore();
 }
 function drawPrismBeam(){if(scene!=='d3')return;const q=state.puzzles.d3,sites=[point(63,77),point(63,69),point(93,69),point(93,56),point(63,56),point(63,51)],dirs=[{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}],col='#aaf0ef';circle(c,sites[0].x,sites[0].y,17,'#4e8192');glow(sites[0].x,sites[0].y,38,'#9bdbeb66');circle(c,sites[5].x,sites[5].y,18,q.done?'#d5eab8':'#445b67');labelPlace({name:'Light well'},sites[0].x,sites[0].y+26);labelPlace({name:'Receiver'},sites[5].x,sites[5].y-23);let path=[sites[0],sites[1]];for(let i=0;i<4;i++){const a=sites[i+1],dir=dirs[q.values[i]];if(q.values[i]===PUZZLES.d3.target[i])path.push(sites[i+2]);else{path.push({x:a.x+dir.x*76,y:a.y+dir.y*76});break}}line(c,path,'#8bdde637',12);line(c,path,col,3);}
 function drawGates(){for(const g of gates){const [x0,y0,x1,y1]=g.box.map(v=>v*TILE),open=gateOpen(g),col=open?'#92b59b':'#8d8275';rect(c,x0,y0,x1-x0,y1-y0,open?'#a7a78a':'#3b454c');if(g.axis==='x'){for(let y=y0+10;y<y1;y+=24){rect(c,x0,y,x1-x0,open?2:12,col);if(!open)rect(c,x0+4,y-8,8,19,'#b7a488')}}else{for(let x=x0+10;x<x1;x+=24){rect(c,x,y0,open?2:12,y1-y0,col);if(!open)rect(c,x-4,y1-8,20,7,'#b7a488')}}if(!open){const x=(x0+x1)/2,y=(y0+y1)/2;glow(x,y,40,'#f4b96c44');circle(c,x,y,12,'#293943');c.font='bold 18px system-ui';c.fillStyle='#f7d798';c.textAlign='center';c.fillText('◆',x,y+6)}}}
 function drawAdventurePlace(p,time){const x=p.x,y=p.y,base=CHAPTERS[(p.stage||1)-1],col=base.color||'#c5aff7';shadow(c,x,y,21);
+ if(p.type==='landmark'){
+  shadow(c,x,y,35);const pal=SURFACE_PALETTES[p.stage-1],stone=pal.tree[1],light=pal.tree[2];
+  if(p.shape==='tree'){rect(c,x-10,y-53,20,57,'#614a35');poly(c,[[x-18,y+3],[x-8,y-18],[x+8,y-18],[x+24,y+3]],'#483b30');ellipse(c,x,y-64,45,33,pal.tree[0]);ellipse(c,x-15,y-77,31,26,stone);ellipse(c,x+18,y-72,28,27,light);ellipse(c,x-9,y-88,22,16,light)}
+  else if(p.shape==='mill'){rect(c,x-20,y-72,40,74,'#b49d75');poly(c,[[x-27,y-70],[x,y-91],[x+27,y-70]],'#6b5142');rect(c,x-7,y-28,14,30,'#52483b');const a=time*.3;for(let i=0;i<4;i++){const ang=a+i*Math.PI/2,dx=Math.cos(ang),dy=Math.sin(ang);line(c,[{x,y:y-62},{x:x+dx*45,y:y-62+dy*45}],'#decba2',5);poly(c,[[x+dx*11-dy*7,y-62+dy*11+dx*7],[x+dx*42-dy*7,y-62+dy*42+dx*7],[x+dx*45+dy*3,y-62+dy*45-dx*3],[x+dx*15+dy*3,y-62+dy*15-dx*3]],'#dcd0b1')}circle(c,x,y-62,5,'#6b5142')}
+  else if(p.shape==='well'){ellipse(c,x,y+1,36,19,stone);ellipse(c,x,y-4,31,14,'#5797a2');ellipse(c,x,y-4,23,10,'#7dc1c0');circle(c,x,y-6,9,'#b6dce1');rect(c,x-4,y-22,8,22,light);glow(x,y-12,32,col+'44');}
+  else if(p.shape==='circle'){ellipse(c,x,y,37,22,'#586969');for(let i=0;i<6;i++){const a=i*Math.PI/3,px=x+Math.sin(a)*31,py=y+Math.cos(a)*17;rect(c,px-5,py-22,10,23,stone);poly(c,[[px-6,py-22],[px,py-31],[px+6,py-22]],light)}circle(c,x,y-2,12,col)}
+  else if(p.shape==='crystal'){for(let i=0;i<5;i++){const dx=(i-2)*14,ht=34+(2-Math.abs(i-2))*14;poly(c,[[x+dx-9,y-2],[x+dx-9,y-ht*.65],[x+dx,y-ht],[x+dx+9,y-ht*.65],[x+dx+9,y-2]],i%2?stone:col);line(c,[{x:x+dx,y:y-ht},{x:x+dx,y:y-2}],light,2)}glow(x,y-22,50,col+'55')}
+  else if(p.shape==='obelisk'){poly(c,[[x-20,y+4],[x-14,y-64],[x,y-88],[x+14,y-64],[x+20,y+4]],stone);poly(c,[[x,y-88],[x+14,y-64],[x+20,y+4],[x,y-1]],light);rect(c,x-4,y-45,8,15,col);glow(x,y-40,25,col+'44')}
+  else {const tall=p.shape==='tower';for(const dx of [-28,22]){const h=tall?74:45;rect(c,x+dx-12,y-h,24,h+4,stone);rect(c,x+dx-9,y-h+5,7,h-8,light);for(let i=0;i<3;i++)rect(c,x+dx-10+i*8,y-h-8,5,10,light);rect(c,x+dx-4,y-h+15,8,14,'#263b3b')}if(tall){rect(c,x-17,y-55,38,54,stone);rect(c,x-7,y-36,14,38,'#263b3b')}else{poly(c,[[x-38,y-42],[x,y-69],[x+37,y-42],[x+32,y-34],[x,y-57],[x-32,y-34]],light);rect(c,x-7,y-24,14,27,'#263b3b')}}
+  if(state.landmarks.includes(p.id))circle(c,x,y-7,3,col);labelPlace(p,x,y+19);return;
+ }
  if(p.type==='entrance'){const open=canEnter(p.stage);rect(c,x-38,y-52,76,57,'#364c50');rect(c,x-32,y-62,64,17,'#80928a');poly(c,[[x-43,y-49],[x,y-87],[x+43,y-49]],col);rect(c,x-26,y-40,52,43,open?'#141c25':'#505a62');rect(c,x-22,y-36,44,35,open?'#17232b':'#9a9480');for(let i=0;i<4;i++)rect(c,x-24+i*12,y-35,3,33,open?'#18272a':'#5f6669');if(open)glow(x,y-15,44,col+'66');c.fillStyle=open?'#e7d9a8':'#e4b6a0';c.font='bold 11px system-ui';c.textAlign='center';c.fillText(open?'ENTER':'SEALED',x,y-43);return}
  if(p.type==='mentor'||p.type==='quest'){drawHero(c,time,{x,y,dir:1,walk:0,moving:false},cleanCharacter({name:p.name,coat:p.type==='mentor'?'#ae873f':p.stage===1?'#476b43':p.stage===2?'#476d9e':'#a45252',hair:p.type==='mentor'?'#d0d5d5':'#6c4735',style:p.type==='mentor'?'hood':'short'}),weapons[0]);glow(x,y-40,28,'#ffdb9560');c.font='bold 15px Georgia';c.fillStyle='#ffe2a2';c.textAlign='center';c.fillText('!',x,y-45);return}
- if(p.type==='mechanism'){const def=PUZZLES[p.puzzle],q=state.puzzles[p.puzzle],n=q.values[p.index]||0,on=q.done||(def.kind==='sequence'?q.values.includes(p.index):def.kind==='mirrors'?n===def.target[p.index]:n===1);ellipse(c,x,y,25,11,'#627478');rect(c,x-18,y-38,36,37,'#526169');rect(c,x-15,y-35,30,29,'#25373f');rect(c,x-18,y-42,36,6,col);circle(c,x,y-22,13,on?'#afdbb1':'#526472');c.font='bold 19px system-ui';c.fillStyle=on?'#254b3b':'#ecd9a7';c.textAlign='center';c.fillText(def.kind==='mirrors'?DIRECTION[n]:def.kind==='sequence'?(p.puzzle==='o3'?['↓','↑','≋'][p.index]:p.puzzle==='d4'?['❧','≋','✦'][p.index]:(SONG_ICONS[p.index]||'◇')):on?'●':'○',x,y-15);if(on)glow(x,y-23,36,'#9bdfaa55');labelPlace(p,x,y-53);return}
+ if(p.type==='mechanism'){const def=PUZZLES[p.puzzle],q=state.puzzles[p.puzzle],n=q.values[p.index]||0,on=q.done||(def.kind==='sequence'?q.values.includes(p.index):['mirrors','balance'].includes(def.kind)?n===def.target[p.index]:n===1);ellipse(c,x,y,25,11,'#627478');rect(c,x-18,y-38,36,37,'#526169');rect(c,x-15,y-35,30,29,'#25373f');rect(c,x-18,y-42,36,6,col);circle(c,x,y-22,13,on?'#afdbb1':'#526472');c.font='bold 19px system-ui';c.fillStyle=on?'#254b3b':'#ecd9a7';c.textAlign='center';c.fillText(def.kind==='balance'?String(n):def.kind==='mirrors'?DIRECTION[n]:def.kind==='sequence'?(p.puzzle==='o3'?['↓','↑','≋'][p.index]:p.puzzle==='d7'?['❧','≋','✦','☀','❄','◆'][p.index]:(p.puzzle==='d1'||p.puzzle==='o1'?SONG_ICONS[p.index]:'◆')):on?'●':'○',x,y-15);if(on)glow(x,y-23,36,'#9bdfaa55');labelPlace(p,x,y-53);return}
  if(p.type==='clue'||p.type==='door'){rect(c,x-15,y-30,30,34,'#687779');rect(c,x-11,y-26,22,22,'#a9b5ad');for(let i=0;i<3;i++)rect(c,x-7,y-23+i*6,14,2,'#4e6468');labelPlace(p,x,y-40);return}
  if(p.type==='exit'){ellipse(c,x,y,29,14,'#688080');ellipse(c,x,y,22,10,'#b1d6be');c.font='bold 19px system-ui';c.fillStyle='#1f413f';c.textAlign='center';c.fillText('↓',x,y+5);labelPlace(p,x,y-20);return}
  if(p.type==='gate'){rect(c,x-13,y-33,26,34,'#748e87');rect(c,x-10,y-29,20,19,gateOpen(p)?'#9de0b0':'#d6ab81');labelPlace(p,x,y-43);return}
@@ -497,7 +628,7 @@ function drawObject(o){
 }
 function glow(x,y,r,color){const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'#fff0');c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)}
 function drawPlace(p,time){const x=p.x,y=p.y;
- if(['entrance','mentor','quest','mechanism','clue','gate','door','exit','secret'].includes(p.type)){drawAdventurePlace(p,time);return}
+ if(['entrance','mentor','quest','mechanism','clue','gate','door','exit','secret','landmark'].includes(p.type)){drawAdventurePlace(p,time);return}
  if(p.type==='shop'||p.type==='fortune'){drawMarket(p,time);return}if(p.type==='crate'){drawCrate(p,time);return}
  if(p.type==='cache'){if(state.found.includes(p.id))return;const bob=Math.sin(time*2.8+p.x)*2;shadow(c,x,y,6);rect(c,x-6,y-6,12,8,'#644e36');rect(c,x-5,y-7,10,4,'#ad9966');rect(c,x-1,y-5,2,4,'#f6db86');glow(x,y-8,20,'#eed88d55');poly(c,[[x,y-14+bob],[x+2,y-11+bob],[x,y-8+bob],[x-2,y-11+bob]],'#fbe5a3');return}
  if(p.type==='camp'){shadow(c,x,y,37);poly(c,[[x-29,y+4],[x-9,y-38],[x+12,y+4]],'#b8b08a');poly(c,[[x-9,y-38],[x+26,y-27],[x+40,y+4],[x+12,y+4]],'#8b936d');poly(c,[[x-21,y+3],[x-9,y-25],[x+1,y+3]],'#38473e');rect(c,x-9,y-40,2,44,'#e0c896');rect(c,x+35,y-30,2,36,'#6b6245');for(let i=0;i<8;i++){const a=i*Math.PI/4;circle(c,x+40+Math.cos(a)*11,y+20+Math.sin(a)*6,3,'#717c70')}glow(x+40,y+17,35,'#ffc07566');poly(c,[[x+35,y+21],[x+41,y+8+Math.sin(time*9)*3],[x+45,y+21]],'#e4a654');poly(c,[[x+39,y+21],[x+42,y+13],[x+44,y+21]],'#ffe0a0');return}
@@ -517,11 +648,11 @@ function drawPlayer(time){drawHero(c,time,player,character,currentWeapon(),hurtC
 function render(time){
  c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle=scene==='overworld'?'#2d5a69':'#101b25';c.fillRect(0,0,ww,hh);c.save();c.translate(ww/2,hh/2);c.scale(zoom,zoom);const cx=Math.round(cam.x),cy=Math.round(cam.y);c.translate(-cx,-cy);c.imageSmoothingEnabled=false;
  const left=cx-ww/zoom/2-90,right=cx+ww/zoom/2+90,top=cy-hh/zoom/2-90,bottom=cy+hh/zoom/2+90;
- c.drawImage(terrain,0,0);drawGates();drawPrismBeam();
+ const vl=Math.max(0,Math.floor(left)),vt=Math.max(0,Math.floor(top)),vr=Math.min(sceneCols*TILE,Math.ceil(right)),vb=Math.min(sceneRows*TILE,Math.ceil(bottom));if(vr>vl&&vb>vt)c.drawImage(terrain,vl*terrainScale,vt*terrainScale,(vr-vl)*terrainScale,(vb-vt)*terrainScale,vl,vt,vr-vl,vb-vt);drawGates();drawPrismBeam();
  const stack=objects.filter(o=>o.x>left&&o.x<right&&o.y>top&&o.y<bottom).concat(places.filter(o=>o.x>left&&o.x<right&&o.y>top&&o.y<bottom),enemies.filter(o=>(o.hp>0||o===boss&&state.bossActive&&o.shield)&&o.x>left&&o.x<right&&o.y>top&&o.y<bottom),[{...player,type:'player'}]).sort((a,b)=>a.y-b.y);
  if(boss&&state.bossActive)drawEncounterGround(boss,time);
  for(const d of state.drops)if(d.x>left&&d.x<right&&d.y>top&&d.y<bottom)drawCoinDrop(d,time);
- for(const o of stack){if(o.type==='player')drawPlayer(time);else if(o.type==='enemy')drawEnemy(o,time);else if(['relic','cache','camp','sanctuary','shop','fortune','crate','entrance','mentor','quest','mechanism','clue','gate','door','exit','secret'].includes(o.type))drawPlace(o,time);else drawObject(o)}
+ for(const o of stack){if(o.type==='player')drawPlayer(time);else if(o.type==='enemy')drawEnemy(o,time);else if(['relic','cache','camp','sanctuary','shop','fortune','crate','entrance','mentor','quest','mechanism','clue','gate','door','exit','secret','landmark'].includes(o.type))drawPlace(o,time);else drawObject(o)}
  drawCombatEffects(time);
  // Living motes drift above the forest paths.
  for(let i=0;i<30;i++){const x=cx+Math.sin(i*12.7+time*.13)*ww/(zoom*1.6),y=cy+Math.cos(i*7.1+time*.16)*hh/(zoom*1.6);if(landAt(x,y)){const a=.18+.28*(.5+.5*Math.sin(time*1.2+i));circle(c,x,y,i%6===0?1.7:1,(worldStage===2?'rgba(181,224,234,':worldStage===3?'rgba(247,181,137,':'rgba(249,231,165,')+a+')')}}
@@ -560,7 +691,7 @@ function makeEnemies(){
   for(let r=0;r<=7&&!chosen;r++){
    for(let i=0;i<Math.max(1,r*8);i++){
     const a=2*Math.PI*i/Math.max(1,r*8),x=home.x+Math.cos(a)*r*12,y=home.y+Math.sin(a)*r*12;
-    if(isWalkable(x,y)&&!camps.some(p=>dist({x,y},p)<(scene==='overworld'?SAFE_RADIUS+35:120))&&dist({x,y},sanctuary)>180&&places.every(p=>dist({x,y},p)>48)&&list.every(p=>dist({x,y},p)>33)){chosen={x,y};break}
+    if(isWalkable(x,y,true)&&!camps.some(p=>dist({x,y},p)<(scene==='overworld'?SAFE_RADIUS+35:120))&&dist({x,y},sanctuary)>180&&places.every(p=>dist({x,y},p)>48)&&list.every(p=>dist({x,y},p)>33)){chosen={x,y};break}
    }
   }
   if(chosen){const k=enemyStats(kind,chosen);list.push({...chosen,homeX:chosen.x,homeY:chosen.y,type:'enemy',kind,stats:k,hp:k.hp,maxHp:k.hp,respawn:0,windup:0,cooldown:rand(tx,ty,33)*.5,flash:0,dir:1,active:false,seed:rand(tx,ty,43),move:0})}
@@ -644,6 +775,7 @@ function updateCombat(dt){
  if(safe){poisonTimer=0;if(state.hp<maxHp()){state.hp=Math.min(maxHp(),state.hp+24*dt);dirty=true}}
  if(mode==='play'&&(attackHeld||keys.has(' ')||pad.attack))attack();if(mode!=='play')return;
  for(const e of enemies){
+  if(e.kind!=='boss'&&!e.ward&&e.hp>0&&!e.active&&dist(player,e)>650&&Math.hypot(e.x-e.homeX,e.y-e.homeY)<3)continue;
   if(e.kind!=='boss'&&!e.ward&&e.hp===e.maxHp&&!e.active&&e.stats.level!==enemyLevel(e)&&allActors().every(a=>dist(a,e)>200))rescaleEnemy(e);
   const k=e.stats;
   if(e.kind==='boss'){if(state.bossActive)updateBoss(e,dt);continue}
@@ -744,7 +876,7 @@ function renderProgression(){
    contents+='<button id="declineRune" class="secondary">Decline rune</button><p class="note">Closing this menu keeps the discovery pending. Replacing or declining a rune is permanent.</p></section>';
   }else contents+='<p class="note">No new discoveries to review. Explore the regions and dungeons for rare loot chests.</p>';
  }
- const cap=ENEMY_CAPS[worldStage-1];
+ const cap=ENEMY_CAPS[stageAt(player.x,player.y)-1];
  $('panelContent').innerHTML=stats+tabs+contents+'<p class="progression-foot">'+(rank>=MAX_RANK?'Maximum player level reached.':(state.xp-45*(rank-1)**2)+' / '+(45*(rank*rank-(rank-1)**2))+' XP to next level.')+'<br>Island enemy cap: level '+cap+' · '+(rank>cap?'Enemy XP is heavily reduced here.':'Enemies spawn near your level.')+'</p>';
  $('skillTab').onclick=()=>{progressTab='skills';renderProgression()};$('runeTab').onclick=()=>{progressTab='runes';renderProgression()};
  if(progressTab==='skills')for(const branch of SKILL_BRANCHES)for(const n of branch.nodes)$('skill-'+n.id).onclick=()=>runBuildAction('skill',n.id);
@@ -792,7 +924,8 @@ function drawCoinDrop(d,time){
  c.font='bold 9px system-ui';c.textAlign='center';c.fillStyle='#ffe1a0';c.fillText('+'+d.amount,x,y-16+b);
 }
 function drawEnemy(e,time){
- if(e.kind==='boss'){drawBoss(e,time);return}if(['stalker','venom','sentinel','cinderhound','ashmage','tidecrab'].includes(e.kind)){drawAdvancedEnemy(e,time);return}
+ if(e.kind==='boss'){drawBoss(e,time);return}
+ if(['scarab','sandseer','dunestalker','iceprowler','frostwisp','icegolem','thornbeast','spore','barkguard'].includes(e.kind)){drawRegionalEnemy(e,time);return}if(['stalker','venom','sentinel','cinderhound','ashmage','tidecrab'].includes(e.kind)){drawAdvancedEnemy(e,time);return}
  const x=Math.round(e.x),y=Math.round(e.y),k=e.stats,flash=e.flash>0,alert=e.windup>0,bob=e.move>0?Math.sin(time*14+e.seed*9)*2:Math.sin(time*3+e.seed*9);
  if(alert){const r=k.ranged?18:k.range;c.strokeStyle='#ffbd85bf';c.lineWidth=1.4;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.stroke();ellipse(c,x,y,r,r*.65,'#d56b4a1f')}
  if(e.kind==='moss'){
@@ -826,9 +959,7 @@ function drawCombatEffects(time){
 
 // Chapter progression, new enemies, special movement, and loot.
 function worldPalette(region){
- const stage=scene==='overworld'?CHAPTERS.findIndex(c=>c.name===region)+1:worldStage;
- if(scene!=='overworld')return [{ground:['#354a42','#3e5149','#42594d','#394d46'],grass:'#91a990',tree:['#354a42','#42594d','#91a990']},{ground:['#344e5f','#3b5868','#425d6e','#385160'],grass:'#9dc4d3',tree:['#344e5f','#425d6e','#9dc4d3']},{ground:['#544348','#604a4b','#655052','#58464b'],grass:'#be9588',tree:['#544348','#655052','#be9588']},{ground:['#332f49','#3a3654','#413957','#35324b'],grass:'#b9abd5',tree:['#332f49','#413957','#b9abd5']}][stage-1];
- return [palettes.Hearthwood,{ground:['#496b72','#4c7277','#557a7d','#527478'],tree:['#254951','#3a6772','#60909a'],grass:'#91b5bd'},{ground:['#766055','#785f55','#80665b','#887066'],tree:['#483e40','#6d4a47','#a96b5c'],grass:'#ba8f71'},{ground:['#645865','#6e606c','#736574','#786b77'],tree:['#443d49','#65546c','#9c829e'],grass:'#b5a1b7'}][stage-1]||palettes.Hearthwood;
+ const stage=scene==='overworld'?CHAPTERS.findIndex(c=>c.name===region)+1:worldStage,base=SURFACE_PALETTES[stage-1]||SURFACE_PALETTES[0];return scene==='overworld'?base:{...base,ground:DUNGEON_PALETTES[stage-1]};
 }
 function enemyLevel(at){
  const top=Math.min(playerRank(),capAt(at));
@@ -877,10 +1008,10 @@ function remainingObjective(e){
  return 0
 }
 function bossStatus(e){
- if(e.shield==='wards')return 'Life '+e.life+' / '+e.lives+' · Shielded: defeat '+remainingObjective(e)+' Oathguard'+(remainingObjective(e)===1?'':'s');
- if(e.shield==='seals')return 'Life '+e.life+' / '+e.lives+' · Cleanse '+remainingObjective(e)+' tidal seal'+(remainingObjective(e)===1?'':'s')+' (E / Interact)';
+ if(e.shield==='wards')return 'Life '+e.life+' / '+e.lives+' · Shielded: defeat '+remainingObjective(e)+(e.style==='mirage'?' Mirror Sentry':' Oathguard')+(remainingObjective(e)===1?'':'s');
+ if(e.shield==='seals')return 'Life '+e.life+' / '+e.lives+' · Cleanse '+remainingObjective(e)+(e.style==='roots'?' root anchor':' tidal seal')+(remainingObjective(e)===1?'':'s')+' (E / Interact)';
  if(e.mode==='eclipse')return e.shield?'Eclipse shield · Kindle the glowing brazier (Interact)':'Exposed · '+Math.ceil(e.exposeTime||0)+'s to strike';
- if(e.shield==='storm')return 'Firestorm '+(e.phase-1)+' / 2 · '+remainingObjective(e)+'s · Stay within the ring';
+ if(e.shield==='storm')return (e.style==='frost'?'Blizzard ':'Firestorm ')+(e.phase-1)+' / 2 · '+remainingObjective(e)+'s · Stay within the ring';
  return e.mode==='storm'?'Fury phase '+e.phase+' / 3':'Life '+e.life+' / '+e.lives;
 }
 function bossNotice(msg){toast(msg)}
@@ -895,7 +1026,7 @@ function makeBoss(size=1){
  // Use the declared chapter RGB color; an undefined glow color aborts Canvas rendering.
  const ch=chapter(),partySize=clamp(Math.floor(size)||1,1,4),hp=Math.round(ch.bossHp*(1+.4*(partySize-1))),k={...enemyKinds.boss,name:ch.guardian,hp,damage:ch.bossDamage,color:/^#[0-9a-f]{6}$/i.test(ch.color)?ch.color:enemyKinds.boss.color,reward:ch.bossReward,xp:ch.bossXP,level:ENEMY_CAPS[worldStage-1]};
  const x=sanctuary.x,y=sanctuary.y-45;
- return {x,y,homeX:x,homeY:y,type:'enemy',kind:'boss',stats:k,hp,maxHp:hp,respawn:0,windup:0,cooldown:1.1,flash:0,dir:1,active:true,seed:0,move:0,pattern:0,targetX:x,targetY:y,phase:1,life:1,lives:ch.bossLives,mode:ch.bossMode,partySize,shield:'',seals:[],zones:[],stormTime:0,exposeTime:0,eclipseRound:0,brazier:null,retreat:false};
+ return {x,y,homeX:x,homeY:y,type:'enemy',kind:'boss',stats:k,hp,maxHp:hp,respawn:0,windup:0,cooldown:1.1,flash:0,dir:1,active:true,seed:0,move:0,pattern:0,targetX:x,targetY:y,phase:1,life:1,lives:ch.bossLives,mode:ch.bossMode,style:ch.bossStyle||ch.bossMode,partySize,shield:'',seals:[],zones:[],stormTime:0,exposeTime:0,eclipseRound:0,brazier:null,retreat:false};
 }
 function spawnBoss(){
  if(boss&&state.bossActive)return boss;
@@ -924,22 +1055,22 @@ function arenaSites(count){
 }
 function makeWard(e,at,kind,level,slot){
  const base=enemyStats(kind,at,level),hp=Math.round(base.hp*(1.04+.16*(e.partySize-1))*(1+.12*(e.life-1)));
- const k={...base,name:'Oathguard',hp,damage:Math.max(1,Math.round(base.damage*.86)),color:'#d8c6f4',reward:0,xp:0};
+ const k={...base,name:e.style==='mirage'?'Mirror Sentry':'Oathguard',hp,damage:Math.max(1,Math.round(base.damage*.86)),color:'#d8c6f4',reward:0,xp:0};
  return {...at,homeX:at.x,homeY:at.y,ward:true,slot,type:'enemy',kind,stats:k,hp,maxHp:hp,respawn:Infinity,windup:0,cooldown:.8+slot*.12,flash:0,dir:1,active:true,seed:slot*.17,move:0}
 }
 function beginBossShield(e){
  clearBossSummons();e.shield=e.mode;e.windup=0;e.cooldown=.95;e.zones=[];e.pattern=0;e.x=e.homeX;e.y=e.homeY;e.seals=[];
  if(e.mode==='wards'){
-  const count=e.life+1+Math.floor((e.partySize-1)/2),kinds=e.life===1?['stone','stalker','wraith']:['sentinel','stalker','stone','wraith'];
+  const count=e.life+1+(e.style==='mirage'?1:0)+Math.floor((e.partySize-1)/2),kinds=e.style==='mirage'?['sandseer','scarab','dunestalker']:e.life===1?['stone','stalker','wraith']:['sentinel','stalker','stone','wraith'];
   for(const [i,at] of arenaSites(count).entries())enemies.push(makeWard(e,at,kinds[i%kinds.length],enemyLevel(at),i));
   if(!remainingObjective(e)){endBossShield(e);return}
-  bossNotice('Shield raised! Defeat every Oathguard to break it.')
+  bossNotice(e.style==='mirage'?'Mirage barrier! Shatter every Mirror Sentry.':'Shield raised! Defeat every Oathguard to break it.')
  }else if(e.mode==='seals'){
-  e.seals=arenaSites(3).map((q,i)=>({...q,id:'tidal-'+i,type:'bossSeal',name:'Tidal seal',done:false}));
+  e.seals=arenaSites(3).map((q,i)=>({...q,id:'tidal-'+i,type:'bossSeal',name:e.style==='roots'?'Root anchor':'Tidal seal',done:false}));
   if(!e.seals.length){endBossShield(e);return}
-  bossNotice('Tidal barrier! Cleanse the glowing seals with Interact.')
+  bossNotice(e.style==='roots'?'Root barrier! Cleanse each glowing anchor.':'Tidal barrier! Cleanse the glowing seals with Interact.')
  }else{
-  e.phase++;e.stormTime=e.phase===2?12:16;bossNotice('Firestorm! Dodge the meteors inside the glowing arena ring.')
+  e.phase++;e.stormTime=e.phase===2?12:16;bossNotice(e.style==='frost'?'Blizzard! Dodge ice lanes and falling crystals inside the ring.':'Firestorm! Dodge the meteors inside the glowing arena ring.')
  }
  updateCombatHud()
 }
@@ -947,13 +1078,13 @@ function endBossShield(e){
  if(!e.shield)return false;
  clearBossSummons();e.shield='';e.seals=[];e.zones=[];e.stormTime=0;e.windup=0;e.cooldown=1.2;e.pattern=0;
  if(e.mode!=='storm'){e.life++;e.phase=e.life;e.hp=e.maxHp}
- bossNotice(e.mode==='storm'?'Firestorm survived. The King is vulnerable!':'Shield broken! Life '+e.life+' of '+e.lives+' — stay alert.');updateCombatHud();return true
+ bossNotice(e.mode==='storm'?'Storm survived. The guardian is vulnerable!':'Shield broken! Life '+e.life+' of '+e.lives+' — stay alert.');updateCombatHud();return true
 }
 function cleanseSeal(a,id){
  if(!state.bossActive||boss?.shield!=='seals')return false;
  const seal=boss.seals.find(q=>q.id===id&&!q.done);if(!seal||dist(a,seal)>56)return false;
  seal.done=true;effects.push({kind:'burst',x:seal.x,y:seal.y-8,life:.65,max:.65,color:'#81e3ed'});
- if(!remainingObjective(boss))endBossShield(boss);else{bossNotice('Tidal seal cleansed · '+remainingObjective(boss)+' remain.');updateCombatHud()}return true
+ if(!remainingObjective(boss))endBossShield(boss);else{bossNotice((boss.style==='roots'?'Root anchor':'Tidal seal')+' cleansed · '+remainingObjective(boss)+' remain.');updateCombatHud()}return true
 }
 function activateBoss(){
  if(scene==='overworld'||!state.puzzles['d'+worldStage]?.done||state.bossDefeated||state.bossActive||dist(player,sanctuary)>75)return false;
@@ -978,7 +1109,7 @@ function updateBoss(e,dt){
   if(e.windup<=0){
    e.cooldown=e.shield==='storm'?.36:e.shield==='seals'?.60:phase===1?1.03:phase===2?.79:.60;
    if(e.attackType==='beam'){
-    for(const z of e.zones){effects.push({kind:'strike',x:z.x,y:z.y,range:32,life:.36,max:.36,color:'#b7a4fb'});for(const a of actors)if(Math.abs(a.x-z.x)<=z.w/2&&Math.abs(a.y-z.y)<=z.h/2)damageActor(a,damage)}e.zones=[];
+    for(const z of e.zones){effects.push({kind:'strike',x:z.x,y:z.y,range:32,life:.36,max:.36,color:e.stats.color});for(const a of actors)if(Math.abs(a.x-z.x)<=z.w/2&&Math.abs(a.y-z.y)<=z.h/2)damageActor(a,damage)}e.zones=[];
    }else if(e.attackType==='slam'){
     const r=phase===3?126:108;effects.push({kind:'strike',x:e.x,y:e.y,range:r,life:.38,max:.38,color:e.stats.color});for(const a of actors)if(dist(a,e)<r)damageActor(a,damage);
    }else if(e.attackType==='undertow'){
@@ -1000,13 +1131,16 @@ function updateBoss(e,dt){
  if(e.cooldown<=0&&(pd<320||e.shield==='storm')){
   e.pattern++;
   if(e.mode==='eclipse')e.attackType=e.pattern%2?'beam':'nova';
+  else if(e.style==='mirage'&&!e.shield)e.attackType=e.pattern%3===0?'beam':e.pattern%2?'volley':'nova';
+  else if(e.style==='frost')e.attackType=e.pattern%2?'beam':'meteor';
+  else if(e.style==='roots')e.attackType=e.pattern%3===0?'beam':pd<65?'undertow':e.pattern%2?'nova':'volley';
   else if(e.shield==='storm')e.attackType='meteor';
   else if(e.mode==='wards')e.attackType=pd<120&&e.pattern%3!==0?'slam':e.pattern%2?'volley':'nova';
   else if(e.mode==='seals')e.attackType=pd<54?'undertow':e.pattern%2?'volley':'nova';
   else e.attackType=e.pattern%3===0?'meteor':pd<120?'slam':'nova';
   e.targetX=target.x;e.targetY=target.y;e.dir=target.x>=e.x?1:-1;
   e.windup=e.attackType==='beam'?1.0:e.attackType==='meteor'?.88:e.attackType==='slam'?.85:.78;
-  if(e.attackType==='beam'){const vertical=e.pattern%4===1;e.zones=[{x:vertical?target.x:sanctuary.x,y:vertical?sanctuary.y:target.y,w:vertical?48:350,h:vertical?350:48}];if(e.hp<e.maxHp*.5)e.zones.push({x:vertical?sanctuary.x:target.x,y:vertical?target.y:sanctuary.y,w:vertical?350:48,h:vertical?48:350})}
+  if(e.attackType==='beam'){const vertical=e.pattern%4===1;e.zones=[{x:vertical?target.x:sanctuary.x,y:vertical?sanctuary.y:target.y,w:vertical?48:350,h:vertical?350:48}];if(e.hp<e.maxHp*.5||e.style==='frost'&&e.shield)e.zones.push({x:vertical?sanctuary.x:target.x,y:vertical?target.y:sanctuary.y,w:vertical?350:48,h:vertical?48:350})}
   if(e.attackType==='meteor'){
    e.zones=actors.filter(a=>dist(a,sanctuary)<220).map(a=>({x:a.x,y:a.y,r:e.phase===3?52:45}));
    // In the final firestorm, alternate a second circle towards the arena center.
@@ -1015,7 +1149,7 @@ function updateBoss(e,dt){
  }
 }
 function drawEncounterGround(e,time){
- if(e.mode==='eclipse'){if(e.shield==='eclipse'&&e.brazier){const p=e.brazier;ellipse(c,p.x,p.y,25,13,'#6f657e');rect(c,p.x-8,p.y-22,16,24,'#85758e');glow(p.x,p.y-28,44,'#ffd78088');poly(c,[[p.x-13,p.y-22],[p.x,p.y-45+Math.sin(time*7)*4],[p.x+13,p.y-22]],'#ffbd6a');labelPlace(p,p.x,p.y-55)}if(e.windup>0&&e.attackType==='beam')for(const z of e.zones){rect(c,z.x-z.w/2,z.y-z.h/2,z.w,z.h,'#dd9bfa4f');rect(c,z.x-z.w/2,z.y-z.h/2,z.w,3,'#f4b6ff');rect(c,z.x-z.w/2,z.y+z.h/2-3,z.w,3,'#f4b6ff')}}
+ if(e.mode==='eclipse'||['mirage','frost','roots'].includes(e.style)){if(e.shield==='eclipse'&&e.brazier){const p=e.brazier;ellipse(c,p.x,p.y,25,13,'#6f657e');rect(c,p.x-8,p.y-22,16,24,'#85758e');glow(p.x,p.y-28,44,'#ffd78088');poly(c,[[p.x-13,p.y-22],[p.x,p.y-45+Math.sin(time*7)*4],[p.x+13,p.y-22]],'#ffbd6a');labelPlace(p,p.x,p.y-55)}if(e.windup>0&&e.attackType==='beam')for(const z of e.zones){rect(c,z.x-z.w/2,z.y-z.h/2,z.w,z.h,e.stats.color+'4f');rect(c,z.x-z.w/2,z.y-z.h/2,z.w,3,e.stats.color);rect(c,z.x-z.w/2,z.y+z.h/2-3,z.w,3,e.stats.color)}}
  if(e.shield==='storm'){
   c.save();c.strokeStyle='#ffbc78';c.lineWidth=2;c.beginPath();c.arc(sanctuary.x,sanctuary.y,170,0,Math.PI*2);c.stroke();c.restore()
  }
@@ -1036,16 +1170,33 @@ function kindleEclipse(p){if(!boss||boss.mode!=='eclipse'||boss.shield!=='eclips
 function completeBoss(){
  if(state.bossDefeated||scene==='overworld')return;
  state.bossDefeated=true;state.bossActive=false;clearBossSummons();if(boss){boss.shield='';boss.seals=[];boss.zones=[];boss.brazier=null}state.hp=maxHp();addPotions(null,2);state.defeated.push(worldStage);state.history=state.defeated.map(level=>({level}));
- if(worldStage===4){state.win=state.lit.length===3;updateHud();save();if(state.win)showVictory();return}
+ if(worldStage===7){state.win=state.lit.length===6;updateHud();save();if(state.win)showVictory();return}
  const ability=chapter().ability;if(!hasAbility(ability))state.abilities.push(ability);updateHud();save();openPanel(chapter().guardian+' defeated','KEEPER ART ACQUIRED','<div class="victory-crest">✦</div><p>'+chapter().victory+'</p><div class="chapter-next"><span>NEW ABILITY</span><h3>'+ABILITIES[ability].name+'</h3><p>'+ABILITIES[ability].desc+'</p></div><p>The guardian is defeated. Walk to the lantern at the northern end of the chamber and press Interact to light it.</p><div class="panel-actions"><button class="primary" id="bossDone">To the lantern <span>→</span></button></div>');$('bossDone').onclick=closePanel;
 }
 // Skippable, original chapter cinematics; their presentation never gates progress.
-function openingAnimation(){return '<div class="opening-cinematic" role="img" aria-label="The sun is swallowed by an eclipse and three lanterns fade"><i class="opening-sun"></i><i class="opening-moon"></i><div class="opening-hills"></div><div class="opening-lights"><i></i><i></i><i></i></div></div>'}
-function lanternAnimation(stage,color){return '<div class="lantern-cinematic lantern-stage-'+stage+'" style="--lantern-light:'+color+'" role="img" aria-label="'+['Verdant','Tidal','Ember'][stage-1]+' Lantern ignites"><div class="lantern-halo"></div><div class="lantern-flame"></div><div class="lantern-frame"><i></i><i></i><i></i></div><div class="lantern-particles">'+Array.from({length:12},(_,i)=>'<i style="--angle:'+30*i+'deg;--delay:'+i*.065+'s"></i>').join('')+'</div></div>'}
-function showChapterIntro(){openPanel('The lost dawn','THE LANTERN WILDS',openingAnimation()+'<p>Three lanterns lie hidden in the guardians’ dungeons. The eclipse has swallowed the roads. Seek Keeper Sable in Hearthwood to learn the first keeper art, solve the old mechanisms, and restore the light.</p><p>Explore a single connected continent. Discover new abilities and return to earlier places to uncover their secrets. Use the map and journal whenever you need direction.</p><div class="panel-actions"><button class="primary" id="beginChapter">Begin journey <span>→</span></button><button class="secondary" id="introGuide">How to play</button></div>');$('beginChapter').onclick=closePanel;$('introGuide').onclick=()=>showGuide('play')}
+function openingAnimation(){return '<div class="opening-cinematic" role="img" aria-label="The sun is swallowed by an eclipse and six lanterns fade"><i class="opening-sun"></i><i class="opening-moon"></i><div class="opening-hills"></div><div class="opening-lights"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>'}
+function lanternAnimation(stage,color){return '<div class="lantern-cinematic lantern-stage-'+stage+'" style="--lantern-light:'+color+'" role="img" aria-label="'+['Verdant','Tidal','Ember','Solar','Aurora','Heartroot'][stage-1]+' Lantern ignites"><div class="lantern-halo"></div><div class="lantern-flame"></div><div class="lantern-frame"><i></i><i></i><i></i></div><div class="lantern-particles">'+Array.from({length:12},(_,i)=>'<i style="--angle:'+30*i+'deg;--delay:'+i*.065+'s"></i>').join('')+'</div></div>'}
+function showChapterIntro(){openPanel('The lost dawn','THE LANTERN WILDS',openingAnimation()+'<p>Six lanterns lie hidden in the guardians’ dungeons. The eclipse has swallowed the roads. Seek Keeper Sable in Verdant Reach to learn the first keeper art, solve the old mechanisms, and restore the light.</p><p>Explore a single connected continent. Discover new abilities and return to earlier places to uncover their secrets. Use the map and journal whenever you need direction.</p><div class="panel-actions"><button class="primary" id="beginChapter">Begin journey <span>→</span></button><button class="secondary" id="introGuide">How to play</button></div>');$('beginChapter').onclick=closePanel;$('introGuide').onclick=()=>showGuide('play')}
 function formatTime(seconds){const m=Math.floor(seconds/60);return Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m'}
-function showVictory(){if(!state.win)return;openPanel('The last dawn','VICTORY · THE LANTERN WILDS','<div class="victory-crest">✦</div><p class="victory-text">'+CHAPTERS[3].victory+'</p><div class="victory-stats"><div><b>'+state.defeated.length+'/4</b><span>GUARDIANS</span></div><div><b>'+state.lit.length+'/3</b><span>LANTERNS</span></div><div><b>'+formatTime(state.playSeconds)+'</b><span>PLAY TIME</span></div><div><b>'+state.totalCrates+'</b><span>LOOT CHESTS</span></div><div><b>'+state.kills+'</b><span>ENEMIES SLAIN</span></div><div><b>'+playerRank()+'</b><span>PLAYER LEVEL</span></div></div><p class="note">Your campaign is complete. Continue exploring the connected world, or return to the title to start a new adventure.</p><div class="panel-actions"><button class="primary" id="finish">Keep exploring</button><button class="secondary" id="victoryTitle">Return to title</button></div>','play','victory');$('finish').onclick=closePanel;$('victoryTitle').onclick=()=>{save();$('continue').hidden=false;setMode('title')}}
+function showVictory(){if(!state.win)return;openPanel('The last dawn','VICTORY · THE LANTERN WILDS','<div class="victory-crest">✦</div><p class="victory-text">'+CHAPTERS[6].victory+'</p><div class="victory-stats"><div><b>'+state.defeated.length+'/7</b><span>GUARDIANS</span></div><div><b>'+state.lit.length+'/6</b><span>LANTERNS</span></div><div><b>'+formatTime(state.playSeconds)+'</b><span>PLAY TIME</span></div><div><b>'+state.totalCrates+'</b><span>LOOT CHESTS</span></div><div><b>'+state.kills+'</b><span>ENEMIES SLAIN</span></div><div><b>'+playerRank()+'</b><span>PLAYER LEVEL</span></div></div><p class="note">Your campaign is complete. Continue exploring the connected world, or return to the title to start a new adventure.</p><div class="panel-actions"><button class="primary" id="finish">Keep exploring</button><button class="secondary" id="victoryTitle">Return to title</button></div>','play','victory');$('finish').onclick=closePanel;$('victoryTitle').onclick=()=>{save();$('continue').hidden=false;setMode('title')}}
 
+function drawRegionalEnemy(e,time){
+ const x=e.x,y=e.y,k=e.stats,col=e.flash>0?'#fff5cd':k.color,b=Math.sin(time*9+e.seed*8)*2;
+ shadow(c,x,y,17);
+ if(e.kind==='scarab'){ellipse(c,x,y-10+b,17,13,'#755c3f');ellipse(c,x,y-14+b,13,11,col);line(c,[{x,y:y-23+b},{x,y:y-3+b}],'#916b48',2);for(let i=0;i<3;i++){const dy=i*6;line(c,[{x:x-10,y:y-17+dy},{x:x-21,y:y-22+dy},{x:x-24,y:y-15+dy}], '#947147',3);line(c,[{x:x+10,y:y-17+dy},{x:x+21,y:y-22+dy},{x:x+24,y:y-15+dy}], '#947147',3)}circle(c,x,y-26+b,6,'#a78855');circle(c,x-3,y-28+b,2,'#fff0aa');circle(c,x+3,y-28+b,2,'#fff0aa')}
+ else if(e.kind==='sandseer'){poly(c,[[x-9,y-38+b],[x-24,y+2],[x+24,y+2],[x+9,y-38+b]],'#886343');poly(c,[[x-14,y-28+b],[x,y-48+b],[x+14,y-28+b]],col);rect(c,x-7,y-29+b,14,9,'#432f28');rect(c,x-6,y-26+b,4,2,'#fcebb4');rect(c,x+2,y-26+b,4,2,'#fcebb4');circle(c,x+23,y-13+b,7,col);glow(x+23,y-13+b,25,'#f4cf7744')}
+ else if(e.kind==='dunestalker'||e.kind==='iceprowler'||e.kind==='thornbeast'){
+  const ice=e.kind==='iceprowler',thorn=e.kind==='thornbeast',d=e.dir,body=ice?'#678da6':thorn?'#4a7547':'#9c704a';
+  ellipse(c,x,y-10+b,21,11,body);ellipse(c,x+13*d,y-16+b,12,10,col);poly(c,[[x+5*d,y-21+b],[x+11*d,y-34+b],[x+19*d,y-20+b]],col);poly(c,[[x-13*d,y-12+b],[x-32*d,y-20+b],[x-19*d,y-7+b]],body);
+  for(let i=0;i<3;i++)rect(c,x-13+i*11,y-3,5,8,body);circle(c,x+16*d,y-17+b,2,'#fff0b0');
+  if(ice||thorn)for(let i=0;i<4;i++){const dx=x-16+i*8;poly(c,[[dx-4,y-15+b],[dx,y-30+b],[dx+4,y-15+b]],col)}
+ }else if(e.kind==='frostwisp'){const by=y-16+b*2;glow(x,by,32,'#a9e3fa55');poly(c,[[x,by-26],[x+15,by-3],[x+8,by+12],[x-8,by+12],[x-15,by-3]],col);poly(c,[[x,by-19],[x+8,by-3],[x,by+8],[x-8,by-3]],'#e5fbff');for(let i=0;i<3;i++){const a=time*1.6+i*Math.PI*2/3;circle(c,x+Math.cos(a)*25,by+Math.sin(a)*16,3,'#ecfbff')}}
+ else if(e.kind==='icegolem'){poly(c,[[x-23,y-22],[x-13,y-44],[x+13,y-44],[x+23,y-22],[x+17,y-5],[x-17,y-5]],'#6799b6');poly(c,[[x-17,y-27],[x,y-50],[x+17,y-27],[x+10,y-9],[x-10,y-9]],col);rect(c,x-11,y-30,22,6,'#315269');rect(c,x-7,y-28,4,2,'#f6fcff');rect(c,x+3,y-28,4,2,'#f6fcff');poly(c,[[x-24,y-6],[x-26,y-27],[x-17,y-35],[x-10,y-6]],col);poly(c,[[x+24,y-6],[x+26,y-27],[x+17,y-35],[x+10,y-6]],col)}
+ else if(e.kind==='spore'){rect(c,x-5,y-21+b,10,26,'#6e7847');for(let i=0;i<5;i++){const a=i*Math.PI*2/5;ellipse(c,x+Math.cos(a)*11,y-24+b+Math.sin(a)*10,11,7,col)}circle(c,x,y-24+b,7,'#6c874b');for(let i=0;i<4;i++){const a=time*.8+i*1.6;circle(c,x+Math.cos(a)*21,y-20+b+Math.sin(a)*16,2,'#e8e9a1')}glow(x,y-21,25,'#d0ed9444')}
+ else {poly(c,[[x-15,y-44],[x-22,y-25],[x-16,y-8],[x-21,y+7],[x-4,y+3],[x,y-12],[x+4,y+3],[x+21,y+7],[x+16,y-8],[x+22,y-25],[x+15,y-44]],'#56684a');poly(c,[[x-15,y-42],[x,y-54],[x+15,y-42],[x+9,y-20],[x-9,y-20]],col);rect(c,x-10,y-36,20,7,'#324d35');rect(c,x-7,y-34,4,3,'#f3edb0');rect(c,x+3,y-34,4,3,'#f3edb0');line(c,[{x:x-13,y:y-27},{x:x-30,y:y-13}],'#627b4a',6);line(c,[{x:x+13,y:y-27},{x:x+30,y:y-13}],'#627b4a',6)}
+ if(e.windup>0){c.strokeStyle='#ffbc85';c.lineWidth=1.5;c.beginPath();c.arc(x,y,k.ranged?20:k.range,0,Math.PI*2);c.stroke()}
+ drawEnemyLabel(e,x,y-57,40);
+}
 function drawAdvancedEnemy(e,time){
  const x=e.x,y=e.y,k=e.stats,b=Math.sin(time*8+e.seed*5)*2,col=e.flash>0?'#fff0c8':k.color;
  shadow(c,x,y,e.kind==='sentinel'?22:14);
@@ -1071,7 +1222,13 @@ function drawEnemyLabel(e,x,y,w){
 function drawBoss(e,time){
  const x=e.x,y=e.y,k=e.stats,col=e.flash>0?'#fff5dc':k.color,phase=bossPhase(e);
  shadow(c,x,y,36);glow(x,y-35,65,k.color+'40');
- if(e.mode==='eclipse'){
+ if(e.style==='mirage'){
+  const b=Math.sin(time*3)*4;poly(c,[[x-42,y-8],[x-31,y-55+b],[x,y-93+b],[x+31,y-55+b],[x+42,y-8],[x,y+12]],'#805738');poly(c,[[x-26,y-28],[x,y-73+b],[x+26,y-28],[x,y-2]],col);circle(c,x,y-46+b,12,'#fcf1c0');circle(c,x,y-46+b,6,'#604235');for(let i=0;i<4;i++){const a=time*1.1+i*Math.PI/2,px=x+Math.cos(a)*53,py=y-40+Math.sin(a)*26;poly(c,[[px,py-15],[px+10,py],[px,py+15],[px-10,py]],'#eec47c');glow(px,py,22,'#ffcb7044')}
+ }else if(e.style==='frost'){
+  poly(c,[[x-40,y-9],[x-48,y-48],[x-24,y-73],[x-17,y-102],[x,y-83],[x+17,y-102],[x+24,y-73],[x+48,y-48],[x+40,y-9]],'#53748e');poly(c,[[x-26,y-45],[x,y-86],[x+26,y-45],[x+12,y-8],[x-12,y-8]],col);rect(c,x-13,y-48,26,8,'#31536e');rect(c,x-9,y-46,5,3,'#edffff');rect(c,x+4,y-46,5,3,'#edffff');poly(c,[[x-55,y-22],[x-43,y-62],[x-31,y-24],[x-38,y-4]],'#b6e0ef');poly(c,[[x+55,y-22],[x+43,y-62],[x+31,y-24],[x+38,y-4]],'#b6e0ef');glow(x,y-20,35,'#9bdef766')
+ }else if(e.style==='roots'){
+  poly(c,[[x-48,y+9],[x-28,y-38],[x-29,y-79],[x-9,y-67],[x,y-103],[x+12,y-70],[x+37,y-94],[x+30,y-37],[x+51,y+9],[x+12,y-3],[x,y+13],[x-12,y-3]],'#4e603d');poly(c,[[x-27,y-53],[x,y-79],[x+28,y-53],[x+16,y-15],[x-16,y-15]],col);rect(c,x-15,y-47,30,9,'#30482f');rect(c,x-10,y-45,6,3,'#fff5b4');rect(c,x+4,y-45,6,3,'#fff5b4');for(let i=0;i<5;i++){const a=i*.8+2;line(c,[{x,y:y-30},{x:x+Math.cos(a)*52,y:y+Math.sin(a)*28}], '#718f43',6)}glow(x,y-25,35,'#afea8055');
+ }else if(e.mode==='eclipse'){
   const b=Math.sin(time*2.7)*5;poly(c,[[x,y-105+b],[x-49,y-42+b],[x-31,y+8+b],[x,y-15+b],[x+31,y+8+b],[x+49,y-42+b]],'#382e54');poly(c,[[x,y-90+b],[x-27,y-45+b],[x,y-22+b],[x+27,y-45+b]],'#9e83d1');glow(x,y-51+b,55,'#c7a6ff66');circle(c,x,y-54+b,22,'#171c35');circle(c,x-2,y-54+b,18,'#d7c7ff');circle(c,x+6,y-54+b,18,'#201e38');for(let i=0;i<5;i++){const a=time*.8+i*Math.PI*2/5;circle(c,x+Math.cos(a)*51,y-48+b+Math.sin(a)*31,4,col)}
  }else if(e.mode==='seals'){
   // Floating, hooded oracle, with twin orbiting pearls and cascading water robes.
@@ -1377,7 +1534,7 @@ function playSound(name,bus='effects'){
 function updateAudio(){
  if(!audioEnabled||!audioContext||audioContext.state!=='running')return;
  const title=mode==='title'||mode!=='play'&&returnMode==='title';
- const region=['hearthwood','drowned-vale','crown-of-ash','eclipse-heights'][Math.max(0,Math.min(3,stageAt(player.x,player.y)-1))];
+ const region=['hearthwood','drowned-vale','crown-of-ash','crown-of-ash','drowned-vale','hearthwood','eclipse-heights'][stageAt(player.x,player.y)-1];
  const music=title?'hearthwood':mode==='victory'?'victory':state.bossActive?'boss':scene==='overworld'?region:'dungeon';
  if(audioContext.currentTime>=lanternUntil)setAudioLoop('music',music,music!=='victory');
  setAudioLoop('ambience',!title&&mode==='play'&&scene==='overworld'&&!state.bossActive?'ambience':null)

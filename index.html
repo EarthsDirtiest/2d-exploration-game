@@ -9,14 +9,14 @@
 <link rel="apple-touch-icon" href="lantern-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>The Lantern Wilds</title>
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 <main id="game" aria-label="The Lantern Wilds exploration game">
   <canvas id="world" aria-label="Connected world exploration game"></canvas>
   <div class="vignette"></div>
   <section id="hud" hidden>
-    <div class="brand"><div class="region-mark" aria-hidden="true">✦</div><div><h1 id="region">Hearthwood</h1><div class="coin-count" aria-label="Coins"><span class="coin-icon">◈</span> <b id="coins">0</b></div></div></div>
+    <div class="brand"><div class="region-mark" aria-hidden="true">✦</div><div><h1 id="region">Verdant Reach</h1><div class="coin-count" aria-label="Coins"><span class="coin-icon">◈</span> <b id="coins">0</b></div></div></div>
     <button class="mapbox" id="mapButton" aria-label="Open world map"><canvas id="minimap" width="176" height="132" aria-label="Minimap"></canvas><div class="mapcaption"><span id="mapIsland">THE LANTERN WILDS</span><span>N ↑</span></div></button>
     <nav class="toolbar" aria-label="Game menus"><button id="journalButton" aria-label="Open journal"><span aria-hidden="true">▤</span><span>Journal</span></button><button id="weaponsButton" aria-label="Open inventory"><span aria-hidden="true">⚔</span><span>Gear</span></button><button id="progressionButton" aria-label="Open character progression"><span aria-hidden="true">✧</span><span>Skills</span><b id="progressionBadge" hidden></b></button><button id="pauseButton" aria-label="Pause game"><span aria-hidden="true">Ⅱ</span><span>Pause</span></button></nav>
     <div class="combat-hud" aria-label="Player status"><div class="vitals"><div class="rank-line"><b id="heroRank">LV 1</b><span id="statusEffect"></span></div><div class="health-label"><span aria-hidden="true">♥</span> <b id="hpValue">100 / 100</b></div></div><div class="health-track" aria-label="Health"><div id="healthBar"></div></div><div class="secondary-vitals"><div class="stamina-track" aria-label="Stamina"><div id="staminaBar"></div></div><div class="xp-track" aria-label="Experience"><div id="xpBar"></div></div></div><button id="potionButton" class="potion-hud" aria-label="Use healing potion"><span id="potionLabel">✚</span><b id="potionCount">3 / 5</b></button></div><div class="boss-hud" id="bossHud" hidden><div class="boss-heading"><span id="bossName">Guardian</span><span id="bossHP"></span></div><div class="boss-tracks" aria-label="Boss health bars"><div class="boss-life" id="bossLifeSlot1"><div id="bossLife1"></div></div><div class="boss-life" id="bossLifeSlot2"><div id="bossLife2"></div></div><div class="boss-life" id="bossLifeSlot3"><div id="bossLife3"></div></div></div><div id="bossStatus" class="boss-status"></div></div>
@@ -29,7 +29,7 @@
       <div class="title-ornament">✧　✦　✧</div>
       <p class="eyebrow">A CONNECTED WORLD ADVENTURE</p>
       <h2>The Lantern<br><em>Wilds</em></h2>
-      <p class="intro">The eclipse has swallowed the roads. Journey across a connected land, learn the keeper arts, solve ancient dungeons, restore three lanterns and confront the darkness.</p>
+      <p class="intro">The eclipse has swallowed the roads. Journey across a connected land, learn the keeper arts, solve ancient dungeons, restore six lanterns and confront the darkness.</p>
       <button class="primary" id="start">New journey <span>→</span></button>
       <button class="secondary" id="continue" hidden>Continue journey <span>→</span></button>
       <button class="secondary" id="customize">Customize character <span>→</span></button>
@@ -44,6 +44,6 @@
     </article>
   </div>
 </main>
-<script src="game.js?v=14"></script>
+<script src="game.js?v=15"></script>
 </body>
 </html>

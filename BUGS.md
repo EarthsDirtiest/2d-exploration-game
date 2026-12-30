@@ -37,3 +37,11 @@ Automated rendering tests exercise the real game JavaScript using simulated DOM 
 - Mobile visible/standalone pages can use the controller even when the browser reports a false document focus state; hidden pages still suspend input. Desktop focus safety remains in place.
 - Added a Controller panel with detected-device status, input values, reset, temporary touch/keyboard fallback and an opt-in compatibility layout for unmapped standard-shaped devices.
 - Controller tests cover the reported failure modes, including recovery after an input API error. Exact hardware/browser confirmation is still required; the user has not yet identified the affected device.
+
+## 2026-12-30 — Seven-region world expansion
+
+- Introduced the 300 × 240 tile continent, seven region dungeons, 14 puzzle sets, 39 surveyable landmarks, six lanterns and seven guardian encounters.
+- Locked-region enemies are generated even before their home region opens; collision still prevents entering a sealed region. Added regression coverage for new enemy spawns, map zoom/atlas, one-time landmark rewards and v2 save import.
+- Paths, gate crossings, dungeon chambers and puzzle landmarks were checked across the main campaign seed and six extra seeds. All seven guardian rooms passed the real native-Canvas render/animation regression, including attack and shield rendering and save recovery.
+- Reused one bounded terrain texture and crop the visible viewport instead of allocating the enlarged continent at full pixel resolution. A first native rendering run hit memory limits while repeatedly resizing terrain; the reusable texture fixed this and the complete seven-guardian native test passed.
+- Browser smoke launch was unavailable in the local test environment. Physical controller, phone performance, and a first-time human completion run remain to be verified.
